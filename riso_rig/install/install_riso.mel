@@ -1,0 +1,29 @@
+// RISO installer - drag and drop this file into the Maya viewport.
+// 1) Put the riso_rig folder in the Maya scripts folder first
+//    (e.g. Documents/maya/scripts/riso_rig).
+// 2) Select the shelf tab where the buttons should go.
+// 3) Drop this file. Three buttons (RISO Body Rig, Retarget, Picker) are added to that tab.
+//    Running it again does not duplicate them. Messages are shown in Korean, English and Japanese.
+// This file is ASCII only on purpose: Maya reads MEL with the system code page.
+// Author: Sori
+
+global proc riso_install_where() {}
+
+{
+    // Where is this file? A dropped MEL file is sourced, so the proc above knows its own path.
+    string $where = `whatIs "riso_install_where"`;
+    string $file = `substitute "Mel procedure found in: " $where ""`;
+    $file = `substituteAllString $file "\\" "/"`;
+    string $installDir = dirname($file);              // .../riso_rig/install
+    string $pkgDir = dirname($installDir);            // .../riso_rig
+    string $scriptsDir = dirname($pkgDir);            // .../scripts
+    python("import sys, importlib");
+    // shelf.install() checks that the scripts folder is on the Python path (and stops with a message if not).
+    // Here the folder is added only for this run so the module can be found.
+    python("_riso_p = r'" + $scriptsDir + "'");
+    python("_riso_added = _riso_p not in sys.path");
+    python("sys.path.insert(0, _riso_p) if _riso_added else None");
+    python("import riso_rig.install.shelf as _riso_shelf; importlib.reload(_riso_shelf)");
+    python("sys.path.remove(_riso_p) if _riso_added else None");
+    python("_riso_shelf.install()");
+}
