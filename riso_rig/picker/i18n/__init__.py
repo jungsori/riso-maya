@@ -8,7 +8,7 @@ from __future__ import absolute_import
 from .strings import STRINGS
 
 LANGUAGES = (("ko", u"한국어"), ("en", u"English"), ("ja", u"日本語"))
-DEFAULT_LANGUAGE = "ko"
+DEFAULT_LANGUAGE = "en"   # 처음 언어(공유 설정 common/language.INITIAL과 같게)
 # 언어 설정은 세 도구가 공유한다(optionVar "RigBuilder_Language"). 예전 "riso_picker_language"는
 # 공유 값이 없을 때 한 번 옮겨 온다 — common/language.py.
 from ...common import language as _shared

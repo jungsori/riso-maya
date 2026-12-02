@@ -12,7 +12,8 @@ from __future__ import absolute_import
 
 OPTION_VAR = "RigBuilder_Language"
 LEGACY_PICKER_VAR = "riso_picker_language"
-DEFAULT = "ko"
+DEFAULT = "ko"        # 번역 원문 언어 — 코드의 문장이 한국어라 tr()은 이 언어일 때 번역표를 거치지 않는다
+INITIAL = "en"        # 처음 언어 — 아직 고른 적이 없는(optionVar 없음) 사용자는 영어로 시작
 LANGUAGES = [("ko", u"한국어"), ("en", u"English"), ("ja", u"日本語")]
 
 _lang = None
@@ -27,10 +28,10 @@ def _cmds():
 
 
 def get_language():
-    """지금 언어 코드. 처음 부를 때 optionVar에서 읽는다(없으면 한국어)."""
+    """지금 언어 코드. 처음 부를 때 optionVar에서 읽는다(없으면 INITIAL — 영어)."""
     global _lang
     if _lang is None:
-        _lang = DEFAULT
+        _lang = INITIAL
         cmds = _cmds()
         if cmds is not None:
             try:
@@ -51,7 +52,7 @@ def set_language(code):
     """언어를 바꾸고 optionVar에 저장한다. 강제 종료돼도 남도록 환경설정을 바로 기록한다."""
     global _lang
     if code not in dict(LANGUAGES):
-        code = DEFAULT
+        code = INITIAL
     _lang = code
     cmds = _cmds()
     if cmds is not None:
