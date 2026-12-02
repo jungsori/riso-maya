@@ -15,7 +15,6 @@ Maya 2022 ~ 2027
        예) 문서\maya\scripts\riso_rig       (모든 버전 공통)
        또는 문서\maya\2022\scripts\riso_rig  (그 버전만)
        macOS) ~/Library/Preferences/Autodesk/maya/scripts/riso_rig
-       Linux) ~/maya/scripts/riso_rig
   2. 버튼을 넣을 셸프 탭을 먼저 선택합니다(예: Custom).
   3. riso_rig\install\install_riso.mel 을 Maya 뷰포트에 끌어다 놓습니다.
   4. 선택한 탭에 버튼 3개(RISO Body Rig · RISO Retarget · RISO Picker)가 생깁니다.
@@ -67,7 +66,6 @@ Install
        e.g. Documents\maya\scripts\riso_rig       (all Maya versions)
        or   Documents\maya\2022\scripts\riso_rig  (that version only)
        macOS: ~/Library/Preferences/Autodesk/maya/scripts/riso_rig
-       Linux: ~/maya/scripts/riso_rig
   2. Select the shelf tab where the buttons should go (e.g. Custom).
   3. Drag and drop riso_rig\install\install_riso.mel into the Maya viewport.
   4. Three buttons (RISO Body Rig · RISO Retarget · RISO Picker) are added to that tab.
@@ -120,7 +118,6 @@ Contact
        例) ドキュメント\maya\scripts\riso_rig       (すべてのバージョン共通)
        または ドキュメント\maya\2022\scripts\riso_rig  (そのバージョンのみ)
        macOS: ~/Library/Preferences/Autodesk/maya/scripts/riso_rig
-       Linux: ~/maya/scripts/riso_rig
   2. ボタンを追加するシェルフタブを先に選択します(例: Custom)。
   3. riso_rig\install\install_riso.mel を Maya のビューポートにドラッグ＆ドロップします。
   4. 選択したタブにボタンが 3 つ(RISO Body Rig · RISO Retarget · RISO Picker)追加されます。

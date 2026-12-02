@@ -27,7 +27,6 @@
 1. Download the zip from [Releases](../../releases) and put the `riso_rig` folder in the Maya scripts folder.
    - Windows: `Documents\maya\scripts\riso_rig`
    - macOS: `~/Library/Preferences/Autodesk/maya/scripts/riso_rig`
-   - Linux: `~/maya/scripts/riso_rig`
 2. Select the shelf tab where the buttons should go (e.g. Custom).
 3. Drag and drop `riso_rig/install/install_riso.mel` into the Maya viewport.
 4. Three buttons (RISO Body Rig · RISO Retarget · RISO Picker) are added to that tab.
@@ -81,7 +80,6 @@ The terms of use for the characters and motions you rig or retarget follow their
 1. [Releases](../../releases)에서 zip을 받아 `riso_rig` 폴더를 Maya scripts 폴더에 넣습니다.
    - Windows: `Documents\maya\scripts\riso_rig`
    - macOS: `~/Library/Preferences/Autodesk/maya/scripts/riso_rig`
-   - Linux: `~/maya/scripts/riso_rig`
 2. 버튼을 넣을 셸프 탭을 고릅니다(예: Custom).
 3. `riso_rig/install/install_riso.mel`을 Maya 뷰포트에 끌어다 놓습니다.
 4. 그 탭에 버튼 3개(RISO Body Rig · RISO Retarget · RISO Picker)가 생깁니다.
@@ -135,7 +133,6 @@ MIT입니다. [LICENSE](LICENSE)를 보세요. 사용, 수정, 판매 모두 자
 1. [Releases](../../releases) から zip をダウンロードし、`riso_rig` フォルダを Maya の scripts フォルダに入れます。
    - Windows: `Documents\maya\scripts\riso_rig`
    - macOS: `~/Library/Preferences/Autodesk/maya/scripts/riso_rig`
-   - Linux: `~/maya/scripts/riso_rig`
 2. ボタンを置くシェルフタブを選びます(例: Custom)。
 3. `riso_rig/install/install_riso.mel` を Maya のビューポートにドラッグ&ドロップします。
 4. そのタブに 3 つのボタン(RISO Body Rig · RISO Retarget · RISO Picker)が追加されます。
