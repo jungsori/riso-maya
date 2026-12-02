@@ -10,7 +10,7 @@
 - License: MIT
 - Blender version: [jungsori/riso-blender](https://github.com/jungsori/riso-blender)
 
-### What it does
+### Features
 
 - **Body Rig** — analyzes a skinned skeleton and builds a control rig.
 - **Retarget** — applies a Mixamo FBX animation to a RISO rig.
@@ -63,7 +63,7 @@ The terms of use for the characters and motions you rig or retarget follow their
 - 라이선스: MIT
 - Blender판: [jungsori/riso-blender](https://github.com/jungsori/riso-blender)
 
-### 하는 일
+### 주요 기능
 
 - **Body Rig** — 스키닝된 스켈레톤을 분석하고 컨트롤 리그를 만듭니다.
 - **Retarget** — Mixamo FBX 애니메이션을 RISO 리그에 입힙니다.
