@@ -2605,50 +2605,53 @@ class ArmMixin:
             cmds.connectAttr(f"{_clav_ctrl}.scale", f"{_clav_bone}.scale",
                              force=True)
 
-        if (cmds.objExists(_clav_offset_local) and cmds.objExists("spine_05_FK_CTRL")
-                and cmds.objExists("spine_03_IK_CTRL")
-                and cmds.objExists("Spine_IKFK_visibility")
-                and cmds.objExists("spine_Set_CTRL")):
-            _c = cmds.parentConstraint("spine_05_FK_CTRL", _clav_offset_local,
+        # 가슴(마지막 Spine) 컨트롤 — Spine 빌드가 저장한 실제 이름을 쓴다(Head·Neck Follow와 같은 출처).
+        # 예전 "spine_05_FK_CTRL"/"spine_03_IK_CTRL" 하드코딩과 문자열로 조립한 가중치 이름
+        # ("…parentConstraint1.spine_05_FK_CTRLW0")은 척추 뼈 이름·개수가 다르면 조용히 스킵됐다.
+        _fk_chest = getattr(self, "_spine_last_ctrl", None)
+        _ik_chest_list = getattr(self, "_spine_ik_ctrls", None) or []
+        _ik_chest = _ik_chest_list[-1] if _ik_chest_list else None
+        _has_fk_chest = bool(_fk_chest and cmds.objExists(_fk_chest))
+        _has_ik_chest = bool(_ik_chest and cmds.objExists(_ik_chest)
+                             and cmds.objExists("Spine_IKFK_visibility")
+                             and cmds.objExists("spine_Set_CTRL"))
+
+        def _weight_plug(con, target):
+            """parentConstraint의 target 가중치 plug — 이름을 조립하지 않고 실제 별칭을 조회."""
+            tl = [t.split("|")[-1] for t in (cmds.parentConstraint(con, q=True, targetList=True) or [])]
+            wl = cmds.parentConstraint(con, q=True, weightAliasList=True) or []
+            short = target.split("|")[-1]
+            return f"{con}.{wl[tl.index(short)]}" if short in tl and tl.index(short) < len(wl) else None
+
+        if cmds.objExists(_clav_offset_local) and _has_fk_chest and _has_ik_chest:
+            _pc = cmds.parentConstraint(_fk_chest, _clav_offset_local,
+                                        maintainOffset=True)[0]
+            self._created_nodes.append(_pc)
+            _w_fk = _weight_plug(_pc, _fk_chest)
+            if _w_fk:
+                cmds.connectAttr("Spine_IKFK_visibility.outputX", _w_fk, force=True)
+
+            cmds.parentConstraint(_ik_chest, _clav_offset_local, maintainOffset=True)
+            _w_ik = _weight_plug(_pc, _ik_chest)
+            if _w_ik:
+                cmds.connectAttr("spine_Set_CTRL.IKFK", _w_ik, force=True)
+            if not (_w_fk and _w_ik):
+                self._log(
+                    tr("Arm Clavicle: {p0} 가중치 이름을 찾지 못해 IKFK 연동 일부를 건너뜀", p0=_pc)
+                )
+            cmds.setAttr(f"{_pc}.interpType", 2)
+        elif cmds.objExists(_clav_offset_local) and _has_fk_chest:
+            # Spine IK가 없는 구성(5본 미만 등) — 마지막 Spine FK 하나에 직결(가중치 연결 불필요).
+            _c = cmds.parentConstraint(_fk_chest, _clav_offset_local,
                                        maintainOffset=True)[0]
             self._created_nodes.append(_c)
-            cmds.connectAttr("Spine_IKFK_visibility.outputX",
-                f"{_clav_offset_local}_parentConstraint1.spine_05_FK_CTRLW0",
-                force=True)
-
-            _c = cmds.parentConstraint("spine_03_IK_CTRL", _clav_offset_local,
-                                       maintainOffset=True)[0]
-            self._created_nodes.append(_c)
-            cmds.connectAttr("spine_Set_CTRL.IKFK",
-                f"{_clav_offset_local}_parentConstraint1.spine_03_IK_CTRLW1",
-                force=True)
-
-            cmds.setAttr(f"{_clav_offset_local}_parentConstraint1.interpType", 2)
+            self._log(
+                tr("Arm Clavicle: Spine IK 미지원(5본 미만) — {p0}로 {p1} 직결 대체", p0=_fk_chest, p1=_clav_offset_local)
+            )
         else:
-            # Spine이 5개 미만(IK Spline 미지원)이면 spine_05_FK_CTRL/
-            # spine_03_IK_CTRL 자체가 없다 — 이 경우 "마지막 spine
-            # FK_CTRL"(3본이면 spine_03, 4본이면 spine_04 등, 실제
-            # 개수에 따라 번호가 달라짐)을 직접 찾아서 단순
-            # parentConstraint로 대체한다. IKFK 블렌드가 아니라 FK
-            # 하나만 있는 상황이라 가중치 연결도 필요 없다.
-            _last_spine_fk_ctrl = None
-            for _i in range(1, 11):
-                _cand = f"spine_{_i:02d}_FK_CTRL"
-                if cmds.objExists(_cand):
-                    _last_spine_fk_ctrl = _cand
-                else:
-                    break
-            if _last_spine_fk_ctrl and cmds.objExists(_clav_offset_local):
-                _c = cmds.parentConstraint(_last_spine_fk_ctrl, _clav_offset_local,
-                                           maintainOffset=True)[0]
-                self._created_nodes.append(_c)
-                self._log(
-                    tr("Arm Clavicle: Spine IK 미지원(5본 미만) — {p0}로 {p1} 직결 대체", p0=_last_spine_fk_ctrl, p1=_clav_offset_local)
-                )
-            else:
-                self._log(
-                    tr("Arm Clavicle: Spine IKFK 관련 노드를 찾지 못해 {p0} 부모 연동 건너뜀", p0=_clav_offset_local)
-                )
+            self._log(
+                tr("Arm Clavicle: Spine IKFK 관련 노드를 찾지 못해 {p0} 부모 연동 건너뜀", p0=_clav_offset_local)
+            )
 
         if cmds.objExists(_clav_ctrl):
             _root_name_for_clav, _mid_name_unused, _end_name_unused = (

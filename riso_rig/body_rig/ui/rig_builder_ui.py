@@ -9707,6 +9707,34 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         확인 완료."""
         section.add_widget(self._make_head_lattice_deform_section())
 
+    @staticmethod
+    def _riso_lattice_names() -> dict:
+        """장면의 RISO 리그 빌드 내역(rig_GRP의 riso_ 속성)에서 Lattice Deform용 이름을 읽는다.
+        → {"root": Global Scale 컨트롤, "gscale": 그 속성, "head": 머리 컨트롤}(있는 것만).
+        RISO로 빌드한 리그가 없거나 내역이 없으면 빈 dict — 호출부는 입력값/기본값을 그대로 쓴다."""
+        out = {}
+        grps = [g for g in (cmds.ls("rig_GRP", "*:rig_GRP", type="transform") or [])
+                if cmds.attributeQuery("riso_rig", node=g, exists=True)]
+        if len(grps) != 1:          # 없거나 여러 개(네임스페이스 리그 여러 개)면 하나를 짐작하지 않는다
+            return out
+        g = grps[0]
+        ns = g[:-len("rig_GRP")]
+
+        def _get(attr):
+            if not cmds.attributeQuery(attr, node=g, exists=True):
+                return ""
+            return (cmds.getAttr(g + "." + attr) or "").strip()
+
+        gs = _get("riso_global_global_scale")            # "컨트롤.속성"
+        if "." in gs:
+            c, a = gs.split(".", 1)
+            if cmds.objExists(ns + c):
+                out["root"], out["gscale"] = ns + c, a
+        heads = _get("riso_head_head").split()
+        if heads and cmds.objExists(ns + heads[-1]):
+            out["head"] = ns + heads[-1]
+        return out
+
     def _make_head_lattice_deform_section(self) -> QtWidgets.QFrame:
         """Lattice Deform — 헤드 메쉬에 라티스 기반 Squash&
         Stretch 디포머를 만드는 툴. 제공된 MEL
@@ -9740,12 +9768,17 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         _name_grid.setHorizontalSpacing(10)
         _name_grid.setVerticalSpacing(6)
 
+        # 초기값만 장면의 RISO 빌드 내역에서 채운다(없으면 예전 기본값). 입력칸은 그대로 직접 수정 가능.
+        try:
+            _riso_names = self._riso_lattice_names()
+        except Exception:
+            _riso_names = {}
         _lbl_root = QtWidgets.QLabel(tr("Root CTRL 이름"))
-        _edit_root = QtWidgets.QLineEdit("root_CTRL")
+        _edit_root = QtWidgets.QLineEdit(_riso_names.get("root", "root_CTRL"))
         _lbl_head = QtWidgets.QLabel(tr("Head CTRL 이름"))
-        _edit_head = QtWidgets.QLineEdit("head_CTRL")
+        _edit_head = QtWidgets.QLineEdit(_riso_names.get("head", "head_CTRL"))
         _lbl_gscale = QtWidgets.QLabel("Global Scale Attr")
-        _edit_gscale = QtWidgets.QLineEdit("Global_Scale")
+        _edit_gscale = QtWidgets.QLineEdit(_riso_names.get("gscale", "Global_Scale"))
         for _lbl in (_lbl_root, _lbl_head, _lbl_gscale):
             _lbl.setStyleSheet("color:#ccc;font-size:11px;")
         for _edit in (_edit_root, _edit_head, _edit_gscale):
@@ -9884,6 +9917,24 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                     tr("Lattice Deform: Root/Head CTRL 이름과 "
                     "Global Scale Attr 이름을 모두 입력해 주십시오."))
                 return
+            # 입력한 컨트롤이 장면에 없을 때만 RISO 빌드 내역의 실제 이름으로 대체(UI를 리그 빌드 전에 연 경우 등).
+            # 입력한 이름이 있으면 항상 그 이름이 우선 — 다른 리그의 네이밍도 그대로 쓸 수 있게.
+            if not (cmds.objExists(_root_ctrl) and cmds.objExists(_head_ctrl)):
+                try:
+                    _riso_now = self._riso_lattice_names()
+                except Exception:
+                    _riso_now = {}
+                if not cmds.objExists(_root_ctrl) and "root" in _riso_now:
+                    self._log(tr("Lattice Deform: {p0}이(가) 없어 리그 빌드 내역의 {p1}.{p2}를 사용합니다.",
+                                 p0=_root_ctrl, p1=_riso_now["root"], p2=_riso_now["gscale"]))
+                    _root_ctrl, _gscale_attr = _riso_now["root"], _riso_now["gscale"]
+                    _edit_root.setText(_root_ctrl)
+                    _edit_gscale.setText(_gscale_attr)
+                if not cmds.objExists(_head_ctrl) and "head" in _riso_now:
+                    self._log(tr("Lattice Deform: {p0}이(가) 없어 리그 빌드 내역의 {p1}을(를) 사용합니다.",
+                                 p0=_head_ctrl, p1=_riso_now["head"]))
+                    _head_ctrl = _riso_now["head"]
+                    _edit_head.setText(_head_ctrl)
             _deform_mode = 1 if _rb_mode1.isChecked() else 2
             _ctrl_count = 2 if _rb_cc2.isChecked() else 3
             if _rb_rollx.isChecked():

@@ -3444,6 +3444,10 @@ class LegMixin:
         if not cmds.objExists(_tier1_sub_ctrl):
             _tier1_sub_ctrl = f"{self._resolve_tier_name('tier1')}_CTRL"
         _cog_or_pelvis_driver = self._resolve_spine_parent_driver()
+        # Follow의 pelvis 옵션: "Pelvis_CTRL" 하드코딩은 실제 이름(pelvis_CTRL 등)과
+        # 대소문자가 달라 parentConstraint 없이 넘어가 World처럼 동작하던 버그였다 —
+        # 다리 부모와 같은 드라이버(pelvis 우선, 없으면 COG)를 쓴다.
+        _pelvis_follow_driver = self._resolve_leg_parent_driver()
 
         def _make_swap_group(names, match_target, group_name):
             """로케이터 여러 개 생성 → match_target에 전부 매치 →
@@ -3502,7 +3506,7 @@ class LegMixin:
             (_ff_locs[0], None, 0),
             (_ff_locs[1], _tier1_sub_ctrl, 1),
             (_ff_locs[2], _cog_or_pelvis_driver, 2),
-            (_ff_locs[3], "Pelvis_CTRL", 3),
+            (_ff_locs[3], _pelvis_follow_driver, 3),
         ]
         for con in _build_blendmatrix_follow(
                 f"Leg_foot_{lr}_follow_blendMatrix",
@@ -3522,7 +3526,7 @@ class LegMixin:
                 (_pvf_locs[0], None, 0),
                 (_pvf_locs[1], _tier1_sub_ctrl, 1),
                 (_pvf_locs[2], _cog_or_pelvis_driver, 2),
-                (_pvf_locs[3], "Pelvis_CTRL", 3),
+                (_pvf_locs[3], _pelvis_follow_driver, 3),
                 (_pvf_locs[4], ik_ctrl, 4),
             ]
             for con in _build_blendmatrix_follow(

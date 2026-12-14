@@ -192,14 +192,13 @@ def _ensure_fps(log):
 
 def _discover_target(ns, log):
     """타깃 리그: tier1·tier2와 (Mixamo 키, 뼈, 컨트롤) 목록."""
-    t1, t2 = tier_ctrls(cmds.objExists, ns)
+    t1, t2 = tier_ctrls(cmds.objExists, ns, _ctrl_index(ns))
     # rig_GRP의 피커용 빌드 내역(riso_global_tier1·tier1_sub)이 있으면 그 이름이 우선(RISO 이름 규칙을 다시 짐작하지 않음)
     t1 = _rig_attr_name(ns, "riso_global_tier1") or t1
     t2 = _rig_attr_name(ns, "riso_global_cog") or _rig_attr_name(ns, "riso_global_pelvis") or t2
     if not t2:
         raise RetargetAbort(tr("리타겟: COG 컨트롤을 찾지 못했습니다(COG_CTRL / Pelvis_CTRL / Master 아래 root_CTRL). RISO Rig로 빌드한 리그인지, 네임스페이스가 맞는지 확인해 주십시오."))
-    hips = target_hips(cmds.objExists, ns) or next(
-        (h for h in (_joint_index(ns).get(n.lower()) for n in HIPS_NAMES) if h), None)   # PELVIS · Hip …
+    hips = target_hips(cmds.objExists, ns, _joint_index(ns))   # PELVIS · HIPS · Hip … 대소문자 무시
     if not hips:
         raise RetargetAbort(tr("리타겟: Pelvis(Hips) 뼈가 없습니다. RISO Rig ①~③으로 정리한 리그인지 확인해 주십시오."))
     log(tr("리타겟 대상: tier1 {p0}, COG {p1}, 엉덩이 뼈 {p2}", p0=_short(t1) if t1 else "-", p1=_short(t2), p2=_short(hips)))
@@ -487,6 +486,23 @@ def _target_neck_chain(ns):
         chain.insert(0, p[0])
         p = cmds.listRelatives(p[0], parent=True, fullPath=True)
     return chain
+
+
+def _ctrl_index(ns):
+    """{소문자 이름(네임스페이스 없이): 장면 이름} — 네임스페이스 안의 *_CTRL 트랜스폼. 대소문자 무시 찾기용."""
+    out = {}
+    for n in cmds.ls(ns + "*_CTRL", ns + "*_ctrl", type="transform") or []:
+        short = n.split("|")[-1]
+        if ns:
+            if not short.startswith(ns):
+                continue
+            key = short[len(ns):]
+        else:
+            if ":" in short:
+                continue
+            key = short
+        out.setdefault(key.lower(), short)
+    return out
 
 
 def _joint_index(ns):

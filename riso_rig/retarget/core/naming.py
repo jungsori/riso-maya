@@ -63,12 +63,25 @@ def ctrl_candidates(bone, ns=""):
     return [ns + bone + "_FK_CTRL", ns + bone + "_CTRL"]
 
 
-def target_hips(exists, ns=""):
-    """타깃 엉덩이 뼈 — 플러그인 ①이 Mixamo Hips를 Pelvis로 개명하므로 Pelvis 우선. 언리얼 관례 pelvis, Hips도."""
-    return next((ns + n for n in HIPS_NAMES if exists(ns + n)), None)
+def _pick(exists, ns, name, index=None):
+    """이름 하나 찾기 — 정확히 일치하면 그대로, 아니면 index({소문자 짧은 이름: 장면 이름})로 대소문자 무시.
+    index가 없으면 예전처럼 정확히 일치만 본다(호출부 호환)."""
+    if exists(ns + name):
+        return ns + name
+    return index.get(name.lower()) if index else None
 
 
-HIPS_NAMES = ("Pelvis", "pelvis", "Hips", "hips", "hip")   # 관절 네이밍은 hip
+def target_hips(exists, ns="", index=None):
+    """타깃 엉덩이 뼈 — 플러그인 ①이 Mixamo Hips를 Pelvis로 개명하므로 Pelvis 우선. 언리얼 관례 pelvis, Hips도.
+    index(조인트 {소문자: 장면 이름})를 주면 PELVIS·HIPS·Hip 등 대소문자가 달라도 찾는다."""
+    for n in HIPS_NAMES:
+        hit = _pick(exists, ns, n, index)
+        if hit:
+            return hit
+    return None
+
+
+HIPS_NAMES = ("Pelvis", "Hips", "Hip")   # 우선순위만 — 대소문자 변형은 index가 맡는다(index 없으면 정확히 일치)
 
 
 # 타깃 뼈 이름 대체 표 — (Mixamo 정규화 관례, 다른 관례). foreArm_l이 없으면 lowerArm_l(언리얼) 등
@@ -158,15 +171,22 @@ def spine_specs(n):
     return out
 
 
-def tier_ctrls(exists, ns=""):
-    """(tier1, tier2) — 계층 네이밍 3방식(root_cog / root_pelvis / master_root) 대응."""
-    if exists(ns + "Master_CTRL"):
-        return ns + "Master_CTRL", (ns + "root_CTRL" if exists(ns + "root_CTRL") else None)
-    t1 = ns + "root_CTRL" if exists(ns + "root_CTRL") else None
-    for c in ("COG_CTRL", "Pelvis_CTRL"):
-        if exists(ns + c):
-            return t1, ns + c
-    return t1, None
+TIER1_NAMES = ("Master_CTRL", "root_CTRL")
+TIER2_NAMES = ("COG_CTRL", "Pelvis_CTRL", "Hips_CTRL", "Hip_CTRL")   # Pelvis 컨트롤은 실제 뼈 이름을 따름(pelvis_CTRL·Hips_CTRL …)
+
+
+def tier_ctrls(exists, ns="", index=None):
+    """(tier1, tier2) — 계층 네이밍 3방식(root_cog / root_pelvis / master_root) 대응.
+    index(컨트롤 {소문자: 장면 이름})를 주면 master_CTRL·Root_CTRL·cog_CTRL·pelvis_CTRL 등 대소문자가 달라도 찾는다."""
+    master = _pick(exists, ns, "Master_CTRL", index)
+    root = _pick(exists, ns, "root_CTRL", index)
+    if master:
+        return master, root
+    for c in TIER2_NAMES:
+        hit = _pick(exists, ns, c, index)
+        if hit:
+            return root, hit
+    return root, None
 
 
 def tier1_sub(exists, t1):
