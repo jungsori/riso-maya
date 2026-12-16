@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 140 140">
+  <g transform="translate(0.0,-8.0)">
+    <g fill="none" stroke="#FF6A2B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="70,34 70,80"/>
+      <polyline points="70,42 52,62 38,84"/>
+      <polyline points="70,42 88,62 102,84"/>
+      <polyline points="70,80 58,102 52,122"/>
+      <polyline points="70,80 82,102 88,122"/>
+    </g>
+    <circle cx="70" cy="80" r="11" fill="#FF6A2B"/>
+    <circle cx="70" cy="40" r="10" fill="#FF6A2B"/>
+  </g>
+</svg>
