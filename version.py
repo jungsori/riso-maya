@@ -3,5 +3,5 @@
 리그의 rig_GRP.riso_version에도 이 값이 들어가고, Picker는 그 앞자리로 호환을 판단한다
 (picker/riso/reader.py SUPPORTED_MAJOR — 앞자리를 올릴 때 함께 올릴 것)."""
 
-RISO_VERSION = "1.1.0"
+RISO_VERSION = "1.1.1"
 __version__ = RISO_VERSION

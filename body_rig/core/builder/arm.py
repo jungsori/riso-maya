@@ -8,6 +8,17 @@ from .common import *  # noqa: F401,F403
 
 
 class ArmMixin:
+    def _clavicle_names(self, side: str):
+        """쇄골 (컨트롤, 실제 뼈, offset_local) — 쇄골 컴포넌트의 실제 뼈 이름에서 만든다(FK 컨트롤 = {뼈}_CTRL,
+        offset = {뼈}_offset_local). 예전에는 clavicle_{lr}_CTRL로 고정해서, 정규화(③)로 이름이 clavicle_l이 되지
+        않은 리그에서는 쇄골을 못 찾아 팔 FK·IK가 쇄골을 따라가지 않았다. 컴포넌트가 없으면 예전 이름."""
+        lr = side.lower()
+        for c in getattr(self, "_all_components", []) or []:
+            if c.comp_type == "limb" and c.name == "clavicle" and c.side == side and c.joints:
+                b = c.joints[0].split("|")[-1]
+                return f"{b}_CTRL", c.joints[0], f"{b}_offset_local"
+        return f"clavicle_{lr}_CTRL", f"clavicle_{lr}", f"clavicle_{lr}_offset_local"
+
     def _detect_arm_upperarm_axis(self, side: str) -> None:
         """_detect_leg_thigh_axis와 완전히 같은 원리, upperArm_{side}
         전용 병렬 버전. self._arm_upperarm_axis_primary/_secondary_
@@ -653,7 +664,7 @@ class ArmMixin:
         # 실제 조인트 이름 기반이라 root_name을 그대로 쓴다.
         _upperarm_current_driver = (
             f"{root_name}_IK_CTRL" if self._upperarm_ik_ctrl_enabled
-            else f"clavicle_{lr}_CTRL"
+            else self._clavicle_names(side)[0]
         )
         if cmds.objExists(_upperarm_current_driver):
             _c = cmds.parentConstraint(_upperarm_current_driver, _up_current,
@@ -1547,8 +1558,8 @@ class ArmMixin:
         cmds.connectAttr(f"{_end_fk_ctrl}.scale",
                          f"{_end_cb_fk}.scale", force=True)
 
-        if cmds.objExists(f"clavicle_{lr}_CTRL"):
-            _c = cmds.parentConstraint(f"clavicle_{lr}_CTRL",
+        if cmds.objExists(self._clavicle_names(side)[0]):
+            _c = cmds.parentConstraint(self._clavicle_names(side)[0],
                                        f"{root_name}_FK_offset_local",
                                        maintainOffset=True)[0]
             self._created_nodes.append(_c)
@@ -1692,7 +1703,7 @@ class ArmMixin:
         _root_ik_ctrl = f"{root_name}_IK_CTRL"
         _upperarm_ik_driver = (
             _root_ik_ctrl if self._upperarm_ik_ctrl_enabled
-            else f"clavicle_{lr}_CTRL"
+            else self._clavicle_names(side)[0]
         )
         _root_cb_ik = f"{root_base}_CopyBone_IK_{lr}"
         if cmds.objExists(_upperarm_ik_driver):
@@ -1705,9 +1716,9 @@ class ArmMixin:
                 tr("Arm FK/IK PrtCon: {p0}을 찾지 못해 {p1} 드라이버 연결 건너뜀", p0=_upperarm_ik_driver, p1=_root_cb_ik)
             )
 
-        if (cmds.objExists(f"clavicle_{lr}_CTRL")
+        if (cmds.objExists(self._clavicle_names(side)[0])
                 and cmds.objExists(f"{root_name}_IK_offset_local")):
-            _c = cmds.parentConstraint(f"clavicle_{lr}_CTRL",
+            _c = cmds.parentConstraint(self._clavicle_names(side)[0],
                                        f"{root_name}_IK_offset_local",
                                        maintainOffset=True)[0]
             self._created_nodes.append(_c)
@@ -2063,7 +2074,7 @@ class ArmMixin:
         _clav_channels = ["v"]
         if getattr(self, "_clav_scale_lock_enabled", True):
             _clav_channels = [f"s{a.lower()}" for a in _xyz] + ["v"]
-        _lock_channels(f"clavicle_{lr}_CTRL", _clav_channels)
+        _lock_channels(self._clavicle_names(side)[0], _clav_channels)
 
         self._log(tr("빌드: Arm 컨트롤 채널 잠금 ({p0})", p0=side))
 
@@ -2593,9 +2604,7 @@ class ArmMixin:
         # Spine_IKFK_visibility(reverse, Spine 빌드 시 항상 생성됨)
         # .outputX = 1-spine_Set_CTRL.IKFK를 그대로 재사용한다.
         # =============================================
-        _clav_ctrl = f"clavicle_{lr}_CTRL"
-        _clav_bone = f"clavicle_{lr}"
-        _clav_offset_local = f"clavicle_{lr}_offset_local"
+        _clav_ctrl, _clav_bone, _clav_offset_local = self._clavicle_names(side)
         if cmds.objExists(_clav_ctrl) and cmds.objExists(_clav_bone):
             # point + orient로 나눔(팔다리·스파인과 같은 방식) — parentConstraint 하나로 걸면 위치·회전을
             # 한 번에 분해하면서 비균등 스케일이 회전으로 새어 들 수 있었다.
@@ -2689,7 +2698,7 @@ class ArmMixin:
         pv_follow = f"{pv_ctrl}_Follow"
         set_offset_local = set_ctrl.replace("_Set_CTRL", "_Set_offset_local")
         reverse_node = f"{self._get_limb_bone_names('arm', side)[2]}_reverse"
-        clav_ctrl = f"clavicle_{lr}_CTRL"
+        clav_ctrl = self._clavicle_names(side)[0]
 
         # 계층 네이밍 방식(root_cog/root_pelvis/master_root)에 따라
         # "root"/"COG" 역할을 하는 실제 노드 이름이 달라진다 — Leg

@@ -1,4 +1,4 @@
-RISO 1.1.0 — Maya Rigging Tools (Body Rig · Retarget · Picker)   by Sori
+RISO 1.1.1 — Maya Rigging Tools (Body Rig · Retarget · Picker)   by Sori
 Maya 2022 ~ 2027
 
   한국어 ........ 1
