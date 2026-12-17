@@ -1136,6 +1136,16 @@ class Builder(object):
             if v_dot(v_norm(maya_dir), sec_world) < 0:
                 warn(_t("ik_setup.5") % item["part"])
         pv = v_add(b, v_mul(sec_world, dist))
+        if src == _t("ik_setup.1") and maya_dir and v_len(maya_dir) > length * 0.2:
+            # Maya PV가 이미 굽는 면(어깨·팔꿈치·손) 위에 있고 굽은 쪽이면 그 자리 그대로 — 면 안 어디든 IK 결과는 같다
+            nrm = v_cross(v_sub(b, a), v_sub(c, b))
+            if v_len(nrm) > 1e-9:
+                nrm = v_norm(nrm)
+                off = abs(v_dot(v_sub(maya_pv, a), nrm))
+                rel = v_sub(maya_pv, a)
+                side = v_sub(rel, v_mul(v_norm(v_sub(b, a)), v_dot(rel, v_norm(v_sub(b, a)))))
+                if off <= v_len(maya_dir) * math.sin(math.radians(1.0)) and v_dot(side, sec_world) > 0:
+                    pv, src = tuple(maya_pv), _t("ik_setup.6")
         cache[item["part"]] = {"primary": primary, "secondary": secondary, "pv": pv, "source": src,
                                "maya_pv": maya_pv, "bend": bend, "length": length}
         return cache[item["part"]]
@@ -4965,6 +4975,9 @@ MSG = {
     'ik_setup.2': {"ko": 'Maya PV 방향',
         "en": 'Maya PV direction',
         "ja": 'Maya PV方向'},
+    'ik_setup.6': {"ko": '굽은 방향(Maya PV 자리 그대로 — 이미 굽는 면 위)',
+        "en": 'bend direction (Maya PV position kept — already on the bend plane)',
+        "ja": '曲がり方向（Maya PVの位置をそのまま — すでに曲げ面の上）'},
     'ik_setup.3': {"ko": '끝 뼈의 자식 방향(대체)',
         "en": 'end bone child direction (fallback)',
         "ja": '末端ボーンの子方向（代替）'},

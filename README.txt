@@ -1,4 +1,4 @@
-RISO 1.1.1 — Maya Rigging Tools (Body Rig · Retarget · Picker)   by Sori
+RISO 1.1.2 — Maya Rigging Tools (Body Rig · Retarget · Picker)   by Sori
 Maya 2022 ~ 2027
 
   한국어 ........ 1
@@ -45,7 +45,7 @@ Maya 2022 ~ 2027
             믿을 수 있는 피커 파일만 여십시오.
 
 언리얼 Control Rig로 옮기기
-  Body Rig → Plugin Setting → 언리얼 컨트롤릭에서 .py 파일 하나를 내보냅니다(빌더 + 리그 데이터).
+  Body Rig → Plugin Setting → 엔진 내보내기에서 .py 파일 하나를 내보냅니다(빌더 + 리그 데이터).
   언리얼 에디터(5.4 이상)에서 파일 → Python 스크립트 실행으로 그 파일을 실행하면 Control Rig가 만들어집니다.
   · 손가락·에드본은 FK만 만듭니다(IK 관련 채널에는 [언리얼 FK 전용]이 붙습니다).
   · 레이어드 컨트롤 릭은 지원하지 않습니다. 애니메이션을 컨트롤 릭에 베이크해서 쓰십시오.
@@ -102,7 +102,7 @@ Tools
             Only open picker files you trust.
 
 Export to Unreal Control Rig
-  Body Rig → Plugin Setting → Unreal Control Rig exports a single .py file (builder + rig data).
+  Body Rig → Plugin Setting → Engine export exports a single .py file (builder + rig data).
   In the Unreal Editor (5.4 or later), run it with File → Execute Python Script to build the Control Rig.
   · Fingers and addbones are FK only (their IK-related channels are tagged [Unreal: FK only]).
   · Layered Control Rigs are not supported. Bake the animation to the Control Rig.
@@ -160,7 +160,7 @@ Contact
             信頼できるピッカーファイルだけを開いてください。
 
 Unreal Control Rig への書き出し
-  Body Rig → Plugin Setting → Unrealコントロールリグ で .py ファイルを 1 つ書き出します(ビルダー + リグデータ)。
+  Body Rig → Plugin Setting → エンジン書き出し で .py ファイルを 1 つ書き出します(ビルダー + リグデータ)。
   Unreal エディタ(5.4 以降)で ファイル → Python スクリプトを実行 からそのファイルを実行すると Control Rig が作成されます。
   · 指・アドボーンは FK のみです(IK 関連チャンネルには [Unreal は FK のみ] が付きます)。
   · レイヤードコントロールリグには対応していません。アニメーションをコントロールリグにベイクしてお使いください。

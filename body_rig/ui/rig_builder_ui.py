@@ -4512,7 +4512,7 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         # 끄면 계층 검사(①)에서 GlobalScale_bone을 만들지 않고 루트 뼈가 최상위가 되며,
         # 빌드 때 tier1 컨트롤의 Global_Scale을 1로 잠그고 숨긴다. 분석 뒤에 바꾸면
         # 반영되지 않으니 계층 검사부터 다시 해야 한다.
-        grp_gs = QtWidgets.QGroupBox(tr("최상위 노드"))
+        grp_gs = QtWidgets.QGroupBox(tr("리그 기준"))
         gv_gs = QtWidgets.QVBoxLayout(grp_gs)
         gv_gs.setSpacing(8)
         box_gs = make_box_container()
@@ -4559,6 +4559,28 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         box_gs_v.addLayout(_up_row)
         gv_gs.addWidget(box_gs)
         v.addWidget(grp_gs)
+
+        # 엔진 내보내기 — 리그 기준 바로 아래. 소제목(언리얼 컨트롤릭) + 버튼만, 저장 위치는 버튼을 누르면 Maya 저장 창에서
+        grp_ue = QtWidgets.QGroupBox(tr("엔진 내보내기"))
+        gv_ue = QtWidgets.QVBoxLayout(grp_ue)
+        gv_ue.setSpacing(8)
+        box_ue = make_box_container()
+        box_ue_v = QtWidgets.QVBoxLayout(box_ue)
+        box_ue_v.setContentsMargins(12, 10, 12, 10)
+        box_ue_v.setSpacing(4)
+        _ue_sub = QtWidgets.QLabel(tr("언리얼 컨트롤릭"))
+        _ue_sub.setStyleSheet("QLabel{color:#999;font-size:11px;}")
+        box_ue_v.addWidget(_ue_sub)
+        self._btn_unreal_export = QtWidgets.QPushButton(tr("언리얼 컨트롤릭 내보내기"))
+        self._btn_unreal_export.setFixedHeight(30)
+        self._btn_unreal_export.setToolTip(
+            tr("Ctrl Builder로 빌드한 리그를 읽어, 언리얼에서 그대로 실행하는 컨트롤릭 빌드 스크립트 하나로 저장합니다. "
+               "언리얼에서 SkeletalMesh를 선택한 뒤 툴 › Python 스크립트 실행으로 이 파일을 엽니다. "
+               "언어는 지금 RISO 언어를 따르며 언리얼 빌드 로그도 같은 언어로 나옵니다"))
+        self._btn_unreal_export.clicked.connect(self._on_unreal_export)
+        box_ue_v.addWidget(self._btn_unreal_export)
+        gv_ue.addWidget(box_ue)
+        v.addWidget(grp_ue)
 
         # ── 축 판정 방식 — "컨트롤러 설정"과는 별도의 독립 섹션.
         # 3D에서는 뼈 하나의 위치 정보만으로 완벽한 정답을 계산할 수
@@ -5198,56 +5220,6 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         gv_rc.addWidget(box_rc)
         v.addWidget(grp_rc)
 
-        # 언리얼 컨트롤릭 — 빌드한 리그를 언리얼 빌드 스크립트(.py) 하나로 내보냄.
-        # 폴더·파일 이름은 기억하지 않는다(Plugin Setting은 언어만 기억) — 열 때마다 바탕화면·씬 이름
-        from ..unreal import rig_export as _ue
-        grp_ue = QtWidgets.QGroupBox(tr("언리얼 컨트롤릭"))
-        gv_ue = QtWidgets.QVBoxLayout(grp_ue)
-        gv_ue.setSpacing(8)
-        box_ue = make_box_container()
-        box_ue_v = QtWidgets.QVBoxLayout(box_ue)
-        box_ue_v.setContentsMargins(12, 10, 12, 10)
-        box_ue_v.setSpacing(8)
-        _ue_hint = QtWidgets.QLabel(tr("빌드한 리그를 언리얼 컨트롤릭 빌드 스크립트(.py) 하나로 내보냅니다."))
-        _ue_hint.setWordWrap(True)
-        _ue_hint.setStyleSheet("QLabel{color:#999;font-size:11px;}")
-        box_ue_v.addWidget(_ue_hint)
-        _row_dir = QtWidgets.QHBoxLayout()
-        _row_dir.setSpacing(6)
-        _lbl_dir = QtWidgets.QLabel(tr("저장 폴더"))
-        _lbl_dir.setFixedWidth(64)
-        self._ue_dir_edit = QtWidgets.QLineEdit(_ue.default_folder())
-        _btn_dir = QtWidgets.QPushButton(tr("찾아보기"))
-        _btn_dir.clicked.connect(self._on_unreal_browse)
-        _row_dir.addWidget(_lbl_dir)
-        _row_dir.addWidget(self._ue_dir_edit, 1)
-        _row_dir.addWidget(_btn_dir)
-        box_ue_v.addLayout(_row_dir)
-        _row_name = QtWidgets.QHBoxLayout()
-        _row_name.setSpacing(6)
-        _lbl_name = QtWidgets.QLabel(tr("파일 이름"))
-        _lbl_name.setFixedWidth(64)
-        self._ue_name_auto = _ue.default_file_name()
-        self._ue_name_edit = QtWidgets.QLineEdit(self._ue_name_auto)
-        _row_name.addWidget(_lbl_name)
-        _row_name.addWidget(self._ue_name_edit, 1)
-        box_ue_v.addLayout(_row_name)
-        self._ue_open_chk = QtWidgets.QCheckBox(tr("내보낸 뒤 폴더 열기"))
-        self._ue_open_chk.setChecked(True)
-        box_ue_v.addWidget(self._ue_open_chk)
-        self._btn_unreal_export = QtWidgets.QPushButton(tr("언리얼 컨트롤릭 내보내기"))
-        self._btn_unreal_export.setFixedHeight(30)
-        self._btn_unreal_export.setToolTip(
-            tr("Ctrl Builder로 빌드한 리그를 읽어, 언리얼에서 그대로 실행하는 컨트롤릭 빌드 스크립트 하나로 "
-               "저장합니다. 언어는 지금 RISO 언어를 따르며 언리얼 빌드 로그도 같은 언어로 나옵니다"))
-        self._btn_unreal_export.clicked.connect(self._on_unreal_export)
-        box_ue_v.addWidget(self._btn_unreal_export)
-        _ue_how = QtWidgets.QLabel(tr("언리얼에서 SkeletalMesh를 선택한 뒤 툴 › Python 스크립트 실행으로 이 파일을 엽니다."))
-        _ue_how.setWordWrap(True)
-        _ue_how.setStyleSheet("QLabel{color:#999;font-size:11px;}")
-        box_ue_v.addWidget(_ue_how)
-        gv_ue.addWidget(box_ue)
-        v.addWidget(grp_ue)
 
         v.addStretch()
         scroll.setWidget(inner)
@@ -17029,48 +17001,29 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
     # ── 언리얼 컨트롤릭 내보내기 ─────────────────────────
     def _refresh_unreal_file_name(self) -> None:
-        """씬이 바뀌었으면 파일 이름 기본값을 새 씬 이름으로 — 사용자가 직접 고친 이름은 그대로 둔다."""
-        _edit = getattr(self, "_ue_name_edit", None)
-        if _edit is None:
-            return
-        from ..unreal import rig_export as _ue
-        _new = _ue.default_file_name()
-        if _edit.text().strip() in ("", self._ue_name_auto):
-            _edit.setText(_new)
-        self._ue_name_auto = _new
-
-    def _on_unreal_browse(self) -> None:
-        # QFileDialog 대신 Maya 자체 명령(다른 저장 버튼들과 같은 이유)
-        _start = self._ue_dir_edit.text().strip()
-        _paths = cmds.fileDialog2(fileMode=3, caption=tr("저장 폴더"),
-                                  startingDirectory=_start if _start else None)
-        if _paths:
-            self._ue_dir_edit.setText(_paths[0])
+        """예전 파일 이름 칸 갱신용 — 이제 저장 창에서 정하므로 할 일이 없다(탭 전환 연결은 그대로 둠)."""
+        return
 
     def _on_unreal_export(self) -> None:
-        """빌드한 리그 → {저장 폴더}/{파일 이름}(.py). 리그가 없으면 안내 창."""
+        """빌드한 리그 → Maya 저장 창에서 고른 .py. 처음 폴더는 이번 Maya 실행에서 마지막으로 저장한 폴더
+        (없으면 바탕화면), 파일 이름은 씬 이름 + _RISO_ControlRig.py. 리그가 없으면 안내 창."""
         import os
-        import subprocess
-        import sys
         from ..unreal import rig_export as _ue
         if not _ue.has_rig():
             QtWidgets.QMessageBox.information(
                 self, "RISO", tr("씬에 빌드한 RISO 리그가 없습니다. Ctrl Builder에서 리그를 먼저 빌드해 주십시오."))
             return
-        _dir = self._ue_dir_edit.text().strip()
-        _name = self._ue_name_edit.text().strip() or _ue.default_file_name()
-        if not _dir or not os.path.isdir(_dir):
-            QtWidgets.QMessageBox.information(self, "RISO", tr("저장 폴더가 없습니다: {p0}", p0=_dir or "-"))
+        _last = getattr(self, "_ue_last_dir", "")
+        _start_dir = _last if _last and os.path.isdir(_last) else _ue.default_folder()
+        # QFileDialog 대신 Maya 자체 명령(다른 저장 버튼들과 같은 이유). fileMode=0 = 저장(덮어쓰기 확인 포함)
+        _paths = cmds.fileDialog2(fileMode=0, caption=tr("언리얼 컨트롤릭 내보내기"),
+                                  fileFilter="Python (*.py)",
+                                  startingDirectory=os.path.join(_start_dir, _ue.default_file_name()))
+        if not _paths:
             return
-        if os.path.basename(_name) != _name:
-            QtWidgets.QMessageBox.information(self, "RISO", tr("파일 이름에는 폴더를 넣을 수 없습니다: {p0}", p0=_name))
-            return
-        _path = os.path.join(_dir, _name if _name.lower().endswith(".py") else _name + ".py")
-        if os.path.exists(_path):
-            _ans = QtWidgets.QMessageBox.question(
-                self, "RISO", tr("같은 이름의 파일이 있습니다. 덮어쓸까요?\n{p0}", p0=_path))
-            if _ans != QtWidgets.QMessageBox.Yes:
-                return
+        _path = _paths[0]
+        if not _path.lower().endswith(".py"):
+            _path += ".py"
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             _saved = _ue.export_control_rig_py(_path)
@@ -17080,18 +17033,9 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "RISO", tr("언리얼 컨트롤릭 내보내기 실패: {p0}", p0=e))
             return
         QtWidgets.QApplication.restoreOverrideCursor()
+        self._ue_last_dir = os.path.dirname(_saved)
         self._log(tr("언리얼 컨트롤릭 빌드 스크립트를 저장했습니다: {p0}", p0=_saved))
         self._log(tr("언리얼에서 SkeletalMesh를 선택한 뒤 툴 › Python 스크립트 실행으로 이 파일을 엽니다."))
-        if self._ue_open_chk.isChecked():
-            try:
-                if os.name == "nt":
-                    subprocess.Popen(["explorer", "/select,", os.path.normpath(_saved)])
-                elif sys.platform == "darwin":
-                    subprocess.Popen(["open", "-R", _saved])
-                else:
-                    subprocess.Popen(["xdg-open", os.path.dirname(_saved)])
-            except Exception:  # noqa: BLE001 — 폴더 열기는 실패해도 내보내기는 끝남
-                pass
 
     def _log(self, msg: str, level: str = "정보"):
         # 진단 로그 표시 여부를 설정하는 UI(Plugin Setting 탭)를 뺐다 —

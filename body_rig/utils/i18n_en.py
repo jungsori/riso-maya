@@ -2426,8 +2426,8 @@ STRINGS = {
         'Open the folder after export',
     '언리얼 컨트롤릭 내보내기':
         'Export Unreal Control Rig',
-    'Ctrl Builder로 빌드한 리그를 읽어, 언리얼에서 그대로 실행하는 컨트롤릭 빌드 스크립트 하나로 저장합니다. 언어는 지금 RISO 언어를 따르며 언리얼 빌드 로그도 같은 언어로 나옵니다':
-        'Reads the rig built with Ctrl Builder and saves it as a single Control Rig build script that runs as is in Unreal. It follows the current RISO language, and the Unreal build log uses the same language',
+    'Ctrl Builder로 빌드한 리그를 읽어, 언리얼에서 그대로 실행하는 컨트롤릭 빌드 스크립트 하나로 저장합니다. 언리얼에서 SkeletalMesh를 선택한 뒤 툴 › Python 스크립트 실행으로 이 파일을 엽니다. 언어는 지금 RISO 언어를 따르며 언리얼 빌드 로그도 같은 언어로 나옵니다':
+        'Reads the rig built with Ctrl Builder and saves it as a single Control Rig build script that runs as is in Unreal. In Unreal, select the SkeletalMesh and open this file with Tools › Execute Python Script. It uses the current RISO language, and the Unreal build log uses the same language',
     '언리얼에서 SkeletalMesh를 선택한 뒤 툴 › Python 스크립트 실행으로 이 파일을 엽니다.':
         'In Unreal, select the SkeletalMesh and open this file with Tools › Execute Python Script.',
     '씬에 빌드한 RISO 리그가 없습니다. Ctrl Builder에서 리그를 먼저 빌드해 주십시오.':
@@ -2462,4 +2462,8 @@ STRINGS = {
         'Addbone spine stretch: skipped {p0} because its FK group is missing',
     'Addbone 스파인 스트레치: {p0} ← {p1}(원본 {p2}), 뼈 {p3}개 스케일 할당':
         'Addbone spine stretch: {p0} ← {p1} (source {p2}), scale assigned to {p3} bones',
+    '엔진 내보내기':
+        'Engine export',
+    '리그 기준':
+        'Rig base',
 }
