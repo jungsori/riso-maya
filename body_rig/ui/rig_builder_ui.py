@@ -18,7 +18,7 @@ from ..core.skeleton_analyzer import (
 )
 from ..core.ctrl_builder import (CtrlBuilder, addbone_group_key, addbone_merge_candidates,
                                  joint_has_skin_weights, addbone_sub_key,
-                                 addbone_spatial_class, addbone_effective_joints,
+                                 addbone_spatial_class, addbone_effective_joints, addbone_has_effect,
                                  clear_skin_weight_cache)
 from ..core import rig_normalizers as _rign
 from ..utils import i18n
@@ -14079,14 +14079,14 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                     lambda s, c=comp: setattr(c, "enabled", bool(s))
                 )
                 # 웨이트 없는 체인 — 미지원. 빌드에서도 빠진다
-                if comp.joints and not addbone_effective_joints(comp.joints):
+                if comp.joints and not addbone_has_effect(comp.joints):
                     sec.title_lbl.setStyleSheet(
                         "font-weight:bold;font-size:12px;background:transparent;color:#666;")
                     sec.dot.setStyleSheet("color:#555;font-size:10px;")
                     sec.chk.setEnabled(False)
                     _uw = QtWidgets.QLabel(tr("웨이트 없음 — 미지원"))
                     _uw.setStyleSheet("color:#e0a040;font-size:11px;background:transparent;")
-                    _uw.setToolTip(tr("이 체인의 뼈들에 스킨 웨이트가 없어 빌드하지 않습니다. "
+                    _uw.setToolTip(tr("이 체인과 그 아래 뼈들에 스킨 웨이트가 없어 빌드하지 않습니다. "
                                    "웨이트를 칠한 뒤 다시 분석하면 지원됩니다"))
                     _hl = sec.header.layout()
                     _hl.insertWidget(max(0, _hl.indexOf(sec.arrow)), _uw)
@@ -14276,7 +14276,7 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                     if _no_chain:
                         # 체인이 없으면 Set_CTRL 관련 줄을 안 보인다. 그중 웨이트가 아예 없는
                         # 그룹은 사유를 알려준다(뼈 1개 그룹과 구분)
-                        if all(c.joints and not any(joint_has_skin_weights(j) for j in c.joints)
+                        if all(c.joints and not addbone_has_effect(c.joints)
                                for c in _comps):
                             _gn = QtWidgets.QLabel(tr("웨이트 없음 — 미지원(빌드하지 않습니다)"))
                             _gn.setStyleSheet("color:#e0a040;font-size:11px;")

@@ -794,8 +794,8 @@ STRINGS = {
         '{p0}  ({p1} joints)',
     '웨이트 없음 — 미지원':
         'No skin weights — not supported',
-    '이 체인의 뼈들에 스킨 웨이트가 없어 빌드하지 않습니다. 웨이트를 칠한 뒤 다시 분석하면 지원됩니다':
-        'The joints of this chain have no skin weights, so it is not built. Paint weights and analyze again to support it.',
+    '이 체인과 그 아래 뼈들에 스킨 웨이트가 없어 빌드하지 않습니다. 웨이트를 칠한 뒤 다시 분석하면 지원됩니다':
+        'This chain and the joints below it have no skin weights, so it is not built. Paint weights and analyze again to support it.',
     '자동 ({p0})':
         'Auto ({p0})',
     '이 체인이 속할 세부 그룹. 자동은 머리 기준 위치로 정합니다':

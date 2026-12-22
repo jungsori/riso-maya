@@ -373,6 +373,11 @@ _FINGER_PAT  = re.compile(
     r"(?:[_\s]?\d+)?"
 )
 
+# 번호까지 붙은 손가락 마디 이름(index_l_01 · index_01_l) — 옆에 달린 장식 뼈와 확실히 구분된다
+_FINGER_SEG_PAT = re.compile(
+    r"(?i)^(?:thumb|index|middle|ring|pinky)_(?:[lr]_\d+|\d+_[lr])$"
+)
+
 _TOE_PAT     = re.compile(
     r"(?i)(^ball$|bigtoe|indextoe|middletoe|ringtoe|pinkytoe"
     r"|^toebase$|toe_?base"
@@ -1061,6 +1066,42 @@ class SkeletonAnalyzer:
                     break
             return c
 
+        def finger_chain(start, max_len=8):
+            """손가락 사슬과 옆에 달린 장식 뼈 → (사슬, 장식). 마디에 장식 뼈(반지 · 손톱 · 장갑)가 함께 달려 있어도
+            같은 손가락 이름의 자식으로 이어 간다. 번호까지 붙은 마디(index_l_02) 아래의 손가락 이름이 아닌 뼈는
+            사슬에 넣지 않고 장식으로 돌려준다(에드본이 됨). 그 밖의 경우는 chain과 같다."""
+            nm = lambda j: self._short_name(j)
+            fname = self._extract_finger_name(nm(start))
+            c, side_bones, cur = [start], [], start
+            for _ in range(max_len - 1):
+                ch = get_ch(cur)
+                if not ch:
+                    break
+                main = [j for j in ch if not _TWIST_PAT.search(nm(j))
+                        and not is_corrective_bone(nm(j)) and not is_bend_bone(nm(j))]
+                same = [j for j in main if _FINGER_PAT.search(nm(j))
+                        and self._extract_finger_name(nm(j)) == fname]
+                is_seg = bool(_FINGER_SEG_PAT.match(nm(cur)))
+                nxt = None
+                if len(same) == 1 and (len(main) > 1 or is_seg):
+                    nxt = same[0]
+                    side_bones.extend(j for j in main if j != nxt)
+                elif is_seg and main and not same:
+                    ends = [j for j in main if _END_PAT.search(nm(j)) or _END_CAMEL_PAT.search(nm(j))
+                            or "end" in nm(j).lower() or "nub" in nm(j).lower()]
+                    if len(main) == 1 and ends:
+                        nxt = main[0]                    # 끝 본 — 예전처럼 사슬에 넣고 _split_end_bone이 뺀다
+                    else:
+                        side_bones.extend(j for j in main if j not in ends)
+                else:
+                    r = chain(cur, 2)
+                    nxt = r[1] if len(r) > 1 else None
+                if nxt is None:
+                    break
+                c.append(nxt)
+                cur = nxt
+            return c, side_bones
+
         def collect_twist_bones(parent_jnt: str) -> List[str]:
             """\ubd80\ubaa8 \uc870\uc778\ud2b8 \uc544\ub798 twist/roll \ubcf8\uc744 \uc218\uc9d1."""
             ch = get_ch(parent_jnt)
@@ -1469,7 +1510,7 @@ class SkeletonAnalyzer:
 
             if _FINGER_PAT.search(short) and side in ("L","R"):
                 fname  = self._extract_finger_name(short)
-                fg_ch  = chain(jnt, 8)          # Cup 뼈가 여러 개여도 손가락 끝까지
+                fg_ch, _deco = finger_chain(jnt, 8)     # Cup 뼈가 여러 개여도 손가락 끝까지
                 for j in fg_ch: visited.add(j)
                 _full = _split_end_bone(fg_ch)
                 # Cup 구간 — hand → [Cup 0개 이상] → 손가락. 경로
@@ -1486,6 +1527,8 @@ class SkeletonAnalyzer:
                     cup_bucket[side][fname] = _cups
                 else:
                     finger_bucket[side].setdefault(fname, _full)
+                for _j in _deco:                        # 손가락에 달린 장식 뼈 → 에드본
+                    visit(_j)
                 return
 
 

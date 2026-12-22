@@ -593,17 +593,20 @@ def hand_finger_up(kind: str, side: str, hand, a0, a1, fw):
 # (마디 사이 4~8°)에서 손가락마다 굽힘 축이 제각각(최대 약 24°)이 되고 엄지는 손바닥 쪽
 # 규칙에서 약 70° 어긋났다. 굽힘이 충분하고(MIN) 굽힘 법선이 손 기준 축과 크게 다르지
 # 않을 때(MAX_DEV)만 굽힘 평면 법선을 쓰고, 아니면 손 기준 보조축(up)을 그대로 쓴다.
+# 네 손가락은 7°부터 — 게임 캐릭터 325명의 왼손에서 7~15° 굽힘은 손 기준 축과 최대 22° 차이로 방향이 튀지 않았고,
+# 벌어진 손(검지 8°·축 차이 16°)은 보정이 없으면 굽힐 때 옆으로 쓸렸다. 엄지는 같은 구간에서 38°까지 벌어져 15° 그대로.
 # 원복(예전 동작): MIN 4.6, MAX_DEV 180(검사 없음).
-FINGER_BEND_MIN_DEG = 15.0
+FINGER_BEND_MIN_DEG = 7.0
+THUMB_BEND_MIN_DEG = 15.0
 FINGER_BEND_MAX_DEV_DEG = 45.0
 
 
-def finger_bend_up(up, chain_pos):
+def finger_bend_up(up, chain_pos, thumb=False):
     """손가락 보조축을 그 손가락의 굽힘 평면 법선으로(CosmoBunny처럼
     손가락이 말리고 벌어진 손에서, 손 전체에 하나뿐인 '손 가로' 벡터는 손가락마다
     실제로 말린 방향과 어긋나 굽힐 때 옆으로 쓸렸다).
       법선 = (02 − 01) × (03 − 02), 부호는 up(손 기준 보조축)과 같은 쪽 — 좌우·축 관례 유지.
-      마디 사이 각이 FINGER_BEND_MIN_DEG 미만(거의 곧음)·180 − MIN 초과(거의 되접힘)이거나, 법선이 손 기준 축과
+      마디 사이 각이 FINGER_BEND_MIN_DEG(엄지는 THUMB_BEND_MIN_DEG) 미만(거의 곧음)·180 − MIN 초과(거의 되접힘)이거나, 법선이 손 기준 축과
       FINGER_BEND_MAX_DEV_DEG보다 크게 어긋나면(둘 다 첫 마디에 수직인 성분끼리 비교) up 그대로."""
     if up is None or not chain_pos or len(chain_pos) < 3:
         return up
@@ -614,7 +617,8 @@ def finger_bend_up(up, chain_pos):
     cosab = max(-1.0, min(1.0, sum(a[i] * b[i] for i in range(3)) / (la * lb)))
     bend = math.degrees(math.acos(cosab))
     # 거의 곧거나 거의 되접힌(180°에 가까움) 경우 — 둘 다 굽힘 평면이 정해지지 않는다(예전 사인 문턱과 같은 판정)
-    if bend < FINGER_BEND_MIN_DEG or bend > 180.0 - FINGER_BEND_MIN_DEG:
+    lim = THUMB_BEND_MIN_DEG if thumb else FINGER_BEND_MIN_DEG
+    if bend < lim or bend > 180.0 - lim:
         return up
     n = _v_cross(a, b)
     ln = _v_len(n)
@@ -1637,7 +1641,7 @@ class _Normalizer:
                                 up = across if side != "R" else [-x for x in across]
                             if _v_len(up) > 1e-6:
                                 if all(c in ref_pos for c in _chain):
-                                    up = finger_bend_up(up, [ref_pos[c] for c in _chain])
+                                    up = finger_bend_up(up, [ref_pos[c] for c in _chain], kind == "thumb")
                                 return aim_frame_vec("xyz", aim, up)
                     return aim_frame("xyz", aim, sao)   # 기준을 못 구하면 월드 규칙
             return par_rot
@@ -1686,7 +1690,7 @@ class _Normalizer:
                 aim = _v_sub(_p(nxt), _p(name))
                 up = hand_finger_up(kind, side, *(_p(r) for r in refs))
                 if up is not None and _chain and all(cmds.objExists(c) for c in _chain):
-                    up = finger_bend_up(up, [_p(c) for c in _chain])
+                    up = finger_bend_up(up, [_p(c) for c in _chain], kind == "thumb")
                 if up is not None and _v_len(aim) > 1e-6:
                     _set_world_rot_keep_children(name, aim_frame_vec("xyz", aim, up))
                     return True

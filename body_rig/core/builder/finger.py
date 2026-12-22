@@ -31,6 +31,22 @@ class FingerMixin:
             return ue
         return ours
 
+    def _finger_ctrls_missing(self, components, side: str) -> list:
+        """그 손에서 빌드할 손가락 컴포넌트의 컨트롤 중 아직 없는 것."""
+        return [f"{j.split('|')[-1]}_CTRL" for c in components or []
+                if c.comp_type == "finger" and c.side == side for j in (c.joints or [])
+                if not cmds.objExists(f"{j.split('|')[-1]}_CTRL")]
+
+    def _finger_seg_count(self, finger: str, lr: str) -> int:
+        """그 손가락의 마디 수 — 01부터 뼈와 컨트롤이 함께 있는 만큼(2·3·4마디 모두)."""
+        n = 0
+        for seg in range(1, 10):
+            b = self._finger_base(finger, lr, seg)
+            if not (cmds.objExists(b) and cmds.objExists(f"{b}_CTRL")):
+                break
+            n = seg
+        return n
+
     def _finger_segments(self, finger: str, lr: str) -> list:
         """그 손가락의 마디 이름들(SDK가 있는 FK 마디만, 01부터 차례로)."""
         segs = []
@@ -334,6 +350,8 @@ class FingerMixin:
             _m.sqrt(dot(a, a)))
         segs = {}
         for f in self._FINGER_NAMES:
+            if self._finger_seg_count(f, lr) != 3:           # IK는 3마디 손가락만 — 나머지는 FK
+                continue
             js = [self._finger_base(f, lr, s_) for s_ in (1, 2, 3)]
             js = [b for b in js if cmds.objExists(b) and cmds.objExists(f"{b}_Prt_loc")]
             if len(js) == 3:
@@ -627,13 +645,13 @@ class FingerMixin:
         """손가락 하나의 Prt_loc 체인.
           {뼈}_CopyBone_FK ← parentConstraint ← FK 컨트롤
           {뼈}_Prt_loc_local(바인드 위치·방향) ▸ {뼈}_Prt_loc ← parentConstraint ← FK 카피본
-          01·02: 다음 Prt_loc을 조준하는 널(_make_prt_aim) → 바인드 point·orient
-          03: Prt_loc 그대로 → 바인드 point·orient
+          그 앞 마디: 다음 Prt_loc을 조준하는 널(_make_prt_aim) → 바인드 point·orient
+          마지막 마디(보통 03): Prt_loc 그대로 → 바인드 point·orient
           스케일: FK 컨트롤.scale → FK 카피본.scale → scale_mul × Hand_Scale
                   → 바인드 X·Y·Z. Prt_loc은 위치·방향만 맡는다(뼈 중심 스케일 전단).
         Finger IK는 Prt_loc에 IK 카피본을 두 번째 대상으로 더하고, 스케일은
         FK·IK 카피본을 blendColors로 섞어 scale_mul에 넣는다."""
-        segs = [self._finger_base(finger, lr, s_) for s_ in (1, 2, 3)]
+        segs = [self._finger_base(finger, lr, s_) for s_ in range(1, self._finger_seg_count(finger, lr) + 1)]
         segs = [b for b in segs if cmds.objExists(b) and cmds.objExists(f"{b}_CTRL")]
         if not segs:
             return
@@ -819,8 +837,9 @@ class FingerMixin:
                                        maintainOffset=True)[0]
             self._created_nodes.append(_c)
 
-            # 2) 02/03 offset_local ← 이전 세그먼트 CTRL(체인).
-            for _seg, _prev_seg in ((2, 1), (3, 2)):
+            # 2) 02~ offset_local ← 이전 세그먼트 CTRL(체인).
+            _nseg = self._finger_seg_count(_finger, lr)
+            for _seg, _prev_seg in [(_i, _i - 1) for _i in range(2, _nseg + 1)]:
                 _cur_offset_local = f"{self._finger_base(_finger, lr, _seg)}_offset_local"
                 _prev_ctrl = f"{self._finger_base(_finger, lr, _prev_seg)}_CTRL"
                 if cmds.objExists(_cur_offset_local) and cmds.objExists(_prev_ctrl):
@@ -834,7 +853,7 @@ class FingerMixin:
             # 안전하게 point+orient로 나눈다.
 
             # 4) Hand_Scale → 각 offset_local.
-            for _seg in (1, 2, 3):
+            for _seg in range(1, _nseg + 1):
                 _seg_offset_local = f"{self._finger_base(_finger, lr, _seg)}_offset_local"
                 if cmds.objExists(_seg_offset_local):
                     cmds.connectAttr(f"{set_ctrl}.Hand_Scale",

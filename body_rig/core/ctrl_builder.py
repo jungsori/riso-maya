@@ -5028,10 +5028,11 @@ class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, Addbon
                 if _g:
                     self._ghost_twist_joints.update(_g)
                     self._log(tr("Twist({p0}): 스킨 웨이트가 없는 트위스트 뼈 {p1}개는 무시합니다(트위스트가 없는 것으로 빌드) — {p2}", p0=_c.side, p1=len(_g), p2=', '.join(_g)))
-        # 웨이트 없는 애드본 — 체인의 모든 뼈에 웨이트가 없으면 메쉬에
+        # 웨이트 없는 애드본 — 체인과 그 아래 뼈 모두에 웨이트가 없으면 메쉬에
         # 영향이 없으니 미지원: 컨트롤·Set_CTRL·속성을 아예 만들지 않는다(CosmoFox skirt).
+        # 아래에 웨이트 있는 뼈가 있으면(펫의 중심 뼈 등) 통째로 옮기는 컨트롤로 만든다.
         _unw = [c for c in self._all_components
-                if c.comp_type == "extra" and c.joints and not addbone_effective_joints(c.joints)]
+                if c.comp_type == "extra" and c.joints and not addbone_has_effect(c.joints)]
         if _unw:
             _ids = {id(c) for c in _unw}
             components = [c for c in components if id(c) not in _ids]
@@ -5204,20 +5205,13 @@ class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, Addbon
                             self._log(traceback.format_exc())
                         self._leg_visibility_done.add(comp.side)
 
-            # Arm Finger — 손가락 이름/개수가 고정(index/middle/ring/
-            # pinky/thumb × 01/02/03)이라 Toe처럼 사전 스캔 캐시가
-            # 필요 없다. 방금 finger 컴포넌트를 하나 빌드했다면, 이
-            # 사이드의 손가락 CTRL이 전부(5개×3세그먼트) 갖춰졌는지
-            # 바로 확인해서 갖춰졌으면 그 자리에서 실행한다.
+            # Arm Finger — 방금 finger 컴포넌트를 하나 빌드했다면, 이
+            # 사이드에서 빌드할 손가락의 CTRL이 전부 갖춰졌는지
+            # 바로 확인해서 갖춰졌으면 그 자리에서 실행한다. 손가락·마디 수는
+            # 실제 컴포넌트 기준(엄지 2마디, 손가락 4개짜리 손도 연결된다).
             if (comp.comp_type == "finger" and comp.side in ("L", "R")
                     and comp.side not in self._arm_fingers_done):
-                _fin_lr = comp.side.lower()
-                _fin_names = ["thumb", "index", "middle", "ring", "pinky"]
-                _fin_missing = [
-                    f"{self._finger_base(_fn, _fin_lr, _seg)}_CTRL"
-                    for _fn in _fin_names for _seg in (1, 2, 3)
-                    if not cmds.objExists(f"{self._finger_base(_fn, _fin_lr, _seg)}_CTRL")
-                ]
+                _fin_missing = self._finger_ctrls_missing(components, comp.side)
                 if not _fin_missing:
                     try:
                         self._build_arm_fingers(comp.side)
@@ -5320,17 +5314,14 @@ class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, Addbon
             # 갖춰졌거나 메인 루프 트리거를 놓친 경우 마지막에 한 번
             # 더 시도한다.
             if _side not in self._arm_fingers_done:
-                _fin_lr2 = _side.lower()
-                _fin_names2 = ["thumb", "index", "middle", "ring", "pinky"]
-                _fin_missing2 = [
-                    f"{self._finger_base(_fn, _fin_lr2, _seg)}_CTRL"
-                    for _fn in _fin_names2 for _seg in (1, 2, 3)
-                    if not cmds.objExists(f"{self._finger_base(_fn, _fin_lr2, _seg)}_CTRL")
-                ]
+                _fin_missing2 = self._finger_ctrls_missing(components, _side)
+                _fin_any = any(cmds.objExists(f"{j.split('|')[-1]}_CTRL") for _fc in components
+                               if _fc.comp_type == "finger" and _fc.side == _side for j in _fc.joints)
                 self._log(
                     tr("Finger 안전망 확인 — side={p0}, done={p1}, missing={p2}", p0=_side, p1=self._arm_fingers_done, p2=_fin_missing2)
                 )
-                if not _fin_missing2:
+                # 일부 손가락의 빌드가 실패했어도 만들어진 손가락은 연결한다(없는 손가락은 건너뜀)
+                if _fin_any:
                     try:
                         self._build_arm_fingers(_side)
                     except Exception as _afe:

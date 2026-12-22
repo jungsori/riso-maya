@@ -2045,7 +2045,7 @@ class ArmMixin:
         if getattr(self, "_finger_scale_lock_enabled", True):
             _finger_channels = [f"s{a.lower()}" for a in _xyz] + ["v"]
         for _fn in ("thumb", "index", "middle", "ring", "pinky"):
-            for _seg in (1, 2, 3):
+            for _seg in range(1, max(3, self._finger_seg_count(_fn, lr)) + 1):
                 _lock_channels(f"{self._finger_base(_fn, lr, _seg)}_CTRL",
                                _finger_channels)
 

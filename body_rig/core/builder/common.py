@@ -57,6 +57,21 @@ def addbone_effective_joints(joints) -> list:
     return js[:last + 1]
 
 
+def addbone_has_effect(joints) -> bool:
+    """이 애드본 체인을 움직이면 메쉬가 따라오는지 — 체인의 뼈나 그 아래 어떤 뼈에든 웨이트가 있으면 True.
+    펫 · 무기 묶음의 중심 뼈는 자기 웨이트가 없어도 아래 전체를 옮기는 컨트롤이 필요하다."""
+    js = list(joints or [])
+    if any(joint_has_skin_weights(j) for j in js):
+        return True
+    for j in js[:1]:                              # 체인은 위에서 아래로 이어지므로 첫 뼈의 자손이면 충분
+        if not cmds.objExists(j):
+            continue
+        for d in cmds.listRelatives(j, allDescendents=True, type="joint", fullPath=True) or []:
+            if joint_has_skin_weights(d):
+                return True
+    return False
+
+
 def addbone_sub_key(name: str) -> str:
     """애드본 체인 이름 → 세부 키(번호 · 좌우 · 한 글자 순번을 뗀 것).
     hair_twintails_bangs_01_l → hair_twintails_bangs, hair_back_01_mid → hair_back,
