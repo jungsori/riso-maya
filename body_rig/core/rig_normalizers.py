@@ -443,6 +443,9 @@ class RigProfile:
     # 바닥 맞추기(Custom): 발에 웨이트가 실린 정점 중 가장 낮은 점이 y=0이
     # 되도록 바인드 포즈 자체를 옮긴다(root는 원점 그대로).
     ground_align: bool = False
+    # 바닥 맞추기 발 범위(게임 에셋): 다리의 foot · toe에 그 아래 모든 뼈를 더하고 프랍 뼈는 뺀다 —
+    # 발 피부가 보조 뼈에 실린 리그(젠존제 Skn_L_Pes_* 등), 발 근처 무기가 바닥을 끌어내리지 않게.
+    ground_foot_tree: bool = False
 
 
 _PROFILES: Dict[str, RigProfile] = {}
@@ -1242,6 +1245,8 @@ class _Normalizer:
         for comp in self.hints.get("components") or []:
             if comp.get("type") == "limb" and comp.get("name") == "leg":
                 foot.update((comp.get("joints") or [])[2:])
+        if self.profile.ground_foot_tree and foot:
+            foot = _foot_tree(foot, self.all_joints, self.hints.get("components") or [])
         low, src = None, tr("발에 붙은 정점")
         try:
             import maya.api.OpenMaya as om
@@ -3144,3 +3149,58 @@ BIPED_PROFILE = RigProfile(
     ground_align=False,             # Blender판과 같이 바닥 맞추기는 Custom만
 )
 register_profile(BIPED_PROFILE)
+
+
+# ══════════════════════════════════════════════════════════════
+# 게임 에셋(Genshin · Honkai: Star Rail · Honkai Impact 3rd · Zenless Zone Zero).
+# ①이 정리(바인드 복귀 · 웨이트 없는 뼈 삭제 · RISO 이름 · 감싸는 노드 삭제)를 끝내 두므로
+# ③은 Custom과 같은 엔진이다. 다른 점은 바닥 맞추기의 발 범위(ground_foot_tree)와 로그 이름(게임 이름).
+# ══════════════════════════════════════════════════════════════
+def _foot_tree(foot, all_joints, components):
+    """발 뼈(짧은 이름) + 그 아래 모든 조인트, 프랍 뼈 제외. all_joints는 long 이름."""
+    props = {j for c in components if c.get("type") == "prop" for j in (c.get("joints") or [])}
+    out = {f for f in foot if f not in props}
+    for j in all_joints:
+        parts = j.split("|")
+        if parts[-1] in props:
+            continue
+        if any(p in out for p in parts[:-1]) and not any(p in props for p in parts[:-1]):
+            out.add(parts[-1])
+    return out
+
+
+def _game_key(root_long: Optional[str]) -> str:
+    from .game_assets import scene as _gs
+    m = _gs.markers(root_long) if root_long else None
+    return str((m or {}).get("game") or "").upper()
+
+
+def _game_match(ctx: SkeletonContext) -> bool:
+    from .game_assets import scene as _gs
+    return bool(ctx.root) and _gs.already_cleaned(ctx.root) is not None
+
+
+def _game_run(root_long: str, log: LogFn, analyzer,
+              hints: Dict[str, object]) -> NormalizeResult:
+    from dataclasses import replace
+    from . import game_assets as _ga
+    label = _ga.label_of(_game_key(root_long)) or GAME_PROFILE.label
+    return _Normalizer(root_long, replace(GAME_PROFILE, label=label), log, hints).run()
+
+
+GAME_PROFILE = RigProfile(
+    id="game",
+    label="Game Asset",
+    match=_game_match,
+    runner=_game_run,
+    order=5,                        # 맨 앞 — ①의 게임 에셋 표시가 있으면 다른 감지(Biped · Custom)보다 먼저
+    check_bind_pose=True,
+    zero_root_translate=False,
+    role_orient=lambda order, hints: _custom_orient_rules(order, hints),
+    role_preferred_angle_y=lambda hints: _custom_preferred_angles(hints),
+    exact_weights=True,
+    skin_swap=True,
+    ground_align=True,
+    ground_foot_tree=True,
+)
+register_profile(GAME_PROFILE)

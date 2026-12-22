@@ -27,6 +27,12 @@ NORMALIZED_AXIS_KEYS = {
         ("arm", "L"): ("+X", "+Y"), ("arm", "R"): ("+X", "-Y"),
         ("leg", "L"): ("+X", "+Y"), ("leg", "R"): ("+X", "-Y"),
     },
+    # 게임 에셋 — ③이 Custom과 같은 오리엔트 규칙
+    "game": {
+        ("spine", None): ("+Y", "-Z"),
+        ("arm", "L"): ("+X", "+Y"), ("arm", "R"): ("+X", "-Y"),
+        ("leg", "L"): ("+X", "-Y"), ("leg", "R"): ("+X", "-Y"),
+    },
     # Mixamo 스파인 (+Y, +Z)는 Mixamo 전용 스파인 회전 테이블이 이어서 적용된다.
     "mixamo": {
         ("spine", None): ("+Y", "+Z"),

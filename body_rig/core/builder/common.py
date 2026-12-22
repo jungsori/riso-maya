@@ -58,13 +58,15 @@ def addbone_effective_joints(joints) -> list:
 
 
 def addbone_sub_key(name: str) -> str:
-    """애드본 체인 이름 → 세부 키(번호와 좌우를 뗀 것).
+    """애드본 체인 이름 → 세부 키(번호 · 좌우 · 한 글자 순번을 뗀 것).
     hair_twintails_bangs_01_l → hair_twintails_bangs, hair_back_01_mid → hair_back,
-    Hair_011_L → Hair, Chest001_L → Chest. UI와 빌더가 같은 규칙을 쓴다."""
+    Hair_011_L → Hair, Chest001_L → Chest, HairL_a_00 · HairL_b_00 → HairL.
+    UI와 빌더가 같은 규칙을 쓴다(Blender판과 같음)."""
     n = name
-    for _ in range(4):
+    for _ in range(5):
         m = _ADDBONE_SIDE_TAIL_RE.sub("", n)
         m = re.sub(r"_?\d+$", "", m)
+        m = re.sub(r"_[a-z]$", "", m)
         if m == n:
             break
         n = m
@@ -118,12 +120,19 @@ def addbone_raw_group_base(comp_name: str) -> str:
     return _base if _base else comp_name
 
 
+_ADDBONE_POS_CODE_TAIL_RE = re.compile(r"^(.*[a-z])[FBUDMLRC]{1,2}$")
+
+
 def addbone_merge_word(first: str) -> str:
     """'그룹 묶기'가 비교하는 첫 단어 — 끝에 붙은 숫자를 뗀다(Skirt0 → Skirt). 숫자뿐이면 그대로.
     그룹 이름(addbone_raw_group_base)은 끝 _숫자 하나만 떼서 Skirt0_1 → Skirt0이 되고, 첫 단어가
-    Skirt0~Skirt3으로 갈려 묶기 후보가 되지 못했다(1개짜리 그룹 4개). Blender판과 같은 규칙."""
+    Skirt0~Skirt3으로 갈려 묶기 후보가 되지 못했다(1개짜리 그룹 4개).
+    소문자 뒤에 대문자로 붙은 위치 · 순번 코드 1~2글자도 뗀다(HairL · HairFM · SkirtBL · HairB → Hair/Skirt —
+    게임 에셋). 묶기를 끄면 원래 이름대로 나뉜다. Blender판과 같은 규칙."""
     w = re.sub(r"\d+$", "", first or "")
-    return w if w else (first or "")
+    w = w if w else (first or "")
+    m = _ADDBONE_POS_CODE_TAIL_RE.match(w)
+    return m.group(1) if m else w
 
 
 def addbone_group_key(comp_name: str, merge_prefixes=()) -> str:

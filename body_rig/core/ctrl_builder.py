@@ -18,11 +18,12 @@ from .builder.leg import LegMixin
 from .builder.spine import SpineMixin
 from .builder.head import HeadMixin
 from .builder.addbone import AddboneMixin
+from .builder.prop import PropMixin
 from .builder.root_set import RootSetMixin
 from .builder.manifest_collect import ManifestMixin
 
 
-class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, AddboneMixin, RootSetMixin,
+class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, AddboneMixin, PropMixin, RootSetMixin,
                   ManifestMixin):
 
 
@@ -1205,6 +1206,8 @@ class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, Addbon
                 self._build_fk_chain(comp, shapes, "twist")
         elif t == "extra":
             self._build_fk_chain(comp, shapes, "extra")
+        elif t == "prop":
+            self._build_prop(comp, shapes)
         else:
             self._log(tr("건너뜀: {p0} (미지원 타입)", p0=comp.prefix))
 
@@ -2051,7 +2054,7 @@ class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, Addbon
         """Arm/Leg/Spine 어디에도 속하지 않는, 전역 공용 그룹의
         Global_Scale 연결을 모아 관리한다. 제공된 MEL
         스크립트(20-2/20-3)의 Set_CTRL_GRP/ADDBONE_GRP 반영."""
-        for _grp in ("Set_CTRL_GRP", "ADDBONE_GRP"):
+        for _grp in ("Set_CTRL_GRP", "ADDBONE_GRP", "PROP_GRP"):
             if cmds.objExists(_grp):
                 self._connect_global_scale_to_group(_grp)
 
@@ -4928,6 +4931,8 @@ class CtrlBuilder(FingerMixin, ArmMixin, LegMixin, SpineMixin, HeadMixin, Addbon
             return f"twist_{comp.side}_{comp.name}"
         if t == "extra":
             return f"extra_{comp.name}_{comp.side}"
+        if t == "prop":
+            return f"prop_{comp.name}"
         if t == "finger":
             return f"finger_{comp.side}"
         if t == "toe":

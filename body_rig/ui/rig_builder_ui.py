@@ -2705,7 +2705,7 @@ QScrollArea{border:none;background:transparent;}
 _TYPE_COLOR = {
     "root":"#888","spine":"#33ccbb","head":"#bb88ee","limb":"#4499ee",
     "hand":"#eeaa33","foot":"#eeaa33","finger":"#ee8855","toe":"#cc9944",
-    "corrective":"#66bbaa","extra":"#999966",
+    "corrective":"#66bbaa","extra":"#999966","prop":"#33bbbb",
 }
 _SIDE_COLOR = {"L":"#4499ee","R":"#ee9944"}
 _HIER_OK = "#44dd66"
@@ -2796,8 +2796,14 @@ def _addbone_preset_for_group(group_key: str, member_names=()):
     return hit
 
 
+# 프랍(무기 자리) — Blender판과 같은 목록, 기본 cube
+_PROP_SHAPES = ["cube", "circle", "square", "sphere", "diamond", "cross", "arrow"]
+
+
 def _get_preset_shapes(key: str):
     """key에 해당하는 전용 프리셋 목록. 없으면 None(기본값 사용)."""
+    if key.startswith("prop_") and key not in _SHAPE_PRESETS:
+        return _PROP_SHAPES
     return _SHAPE_PRESETS.get(key)
 
 # ── 컴포넌트별 기본 색상 ──────────────────────────────
@@ -2826,6 +2832,8 @@ def _get_default_color(key: str) -> Optional[str]:
 def _get_row_color(comp) -> str:
     if comp.comp_type == "extra":
         return "#999966"
+    if comp.comp_type == "prop":
+        return "#33bbbb"
     if comp.comp_type == "twist":
         return {"L": "#3636c9", "R": "#a61b1b"}.get(comp.side, "#66aacc")
     if comp.comp_type == "corrective":
@@ -9111,6 +9119,28 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self._platform_combo = _pf_combo
         self._platform_state = _pf_state
 
+        # Game 행 — Platform이 Game Asset일 때만. 게임마다 이름 규칙이 달라서 어떤 게임인지 고른다.
+        # ①이 이름으로 알아낸 게임이면 그 값으로 고정(이미 그 규칙으로 정리했으므로).
+        self._game_row = QtWidgets.QWidget()
+        _gm_h = QtWidgets.QHBoxLayout(self._game_row)
+        _gm_h.setContentsMargins(0, 0, 0, 0)
+        _gm_dot = QtWidgets.QLabel("●"); _gm_dot.setFixedWidth(16)
+        _gm_name = QtWidgets.QLabel("Game:"); _lbl_w(_gm_name, 72)
+        _gm_combo = QtWidgets.QComboBox(); _gm_combo.setFixedHeight(24)
+        from ..core import game_assets as _ga
+        for _gk, _glabel, _gmod in _ga.GAMES:
+            _gm_combo.addItem(_glabel, _gk)
+        _gm_combo.currentIndexChanged.connect(self._on_platform_source_changed)
+        _gm_state = QtWidgets.QLabel(""); _gm_state.setMinimumWidth(72)
+        _gm_h.addWidget(_gm_dot); _gm_h.addWidget(_gm_name)
+        _gm_h.addWidget(_gm_combo, 1); _gm_h.addWidget(_gm_state)
+        hier_v.addWidget(self._game_row)
+        self._game_row.setVisible(False)
+        self._game_dot = _gm_dot
+        self._game_name = _gm_name
+        self._game_combo = _gm_combo
+        self._game_state = _gm_state
+
         # GlobalScale 연결 대상 — 포함 여부를 고르는 게 아니라 순수
         # 정보 표시용이라, root/cog/pelvis와 같은 행 구조(체크박스 등)
         # 대신 라벨+값만 있는 단순한 행으로 따로 만든다.
@@ -11929,6 +11959,10 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self._shape_selectors = {}
         self._color_selectors = {}
         self._sub_ctrl_checks = {}
+        # COG 옵션(빌려온 COG)은 COG 뼈가 없는 리그에서만 아래에서 다시 만든다. 비우지 않으면 앞 캐릭터의
+        # 지워진 체크박스를 빌드가 읽어 오류가 난다(COG 없는 리그 → 있는 리그를 한 창에서 분석할 때).
+        self._pelvis_cog_option_check = None
+        self._pelvis_cog_sub_option_check = None
         self._orient_mode_combos = {}
         self._ik_transition_type_combos = {}
         # side("L"/"R") -> {"enabled": QCheckBox,
@@ -14376,6 +14410,17 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
             v.addWidget(_addbone_group)
 
+        # ── Prop(무기 자리 · 무기) — 애드본과 따로. 프랍마다 켜기·끄기, FK 셰이프(기본 cube)·
+        #    색(기본 하늘색)·Offset 개수. 원래 부모를 따라가고 Follow 전환은 없다.
+        if "prop" in groups:
+            _prop_group = SectionGroup(
+                tr("Prop  ({p0}개)", p0=len(groups["prop"])), "#33bbbb")
+            _prop_group.toggleable = True
+            self._section_groups.append(_prop_group)
+            for comp in groups["prop"]:
+                _prop_group.add_child(self._build_prop_section(comp))
+            v.addWidget(_prop_group)
+
         # ── Master_Set — Addbone 유무와 무관하게 항상 노출한다.
         #    "master_set" 키는 spine_set의 프리셋 목록/기본값을
         #    복사한 독립 키라서, Master_Set_CTRL 셰이프를 바꿔도
@@ -14488,13 +14533,41 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             w.chk.setSizePolicy(_p)
             w.chk.setVisible(False)
 
+    def _build_prop_section(self, comp) -> "ToggleSection":
+        """Prop 하나의 카드 — 켜기·끄기, FK 셰이프(뼈가 여럿이면 관절별), 색, Offset 개수."""
+        key = f"prop_{comp.name}"
+        sec = ToggleSection(
+            tr("{p0}  ({p1}개 조인트)", p0=f"Prop_{comp.name}", p1=len(comp.joints)), "#33bbbb")
+        sec.toggleable = True
+        sec.chk.setChecked(comp.enabled)
+        sec.chk.stateChanged.connect(lambda s, c=comp: setattr(c, "enabled", bool(s)))
+        if len(comp.joints) > 1:
+            items = [(j.split("|")[-1], f"{key}_{j.split('|')[-1]}") for j in comp.joints]
+            ss = MultiShapeSelector(tr("셰이프"), "cube", shapes=_get_preset_shapes(key), items=items)
+            for _pk, _psel in ss.get_per_selectors().items():
+                self._shape_selectors[_pk] = _psel
+        else:
+            ss = ShapeSelector(tr("셰이프"), "cube", shapes=_get_preset_shapes(key))
+        sec.add_widget(self._label(tr("FK 컨트롤 셰이프")))
+        sec.add_widget(ss)
+        cs = ColorSelector(default="#00ffff")
+        sec.add_widget(self._label(tr("FK 색깔 선택")))
+        sec.add_widget(cs)
+        cs.set_on_change(sec.set_dot_color)
+        sec.set_dot_color(cs.get_color())
+        self._shape_selectors[key] = ss
+        self._color_selectors[key] = cs
+        self._sections[key] = sec
+        sec.finalize()
+        return sec
+
     def _group_detected(self) -> dict:
         """감지 결과를 comp_type 기준으로 그룹핑."""
         groups = {}
         for comp in self._detected:
             # 켜기·끄기는 Addbone(extra)만 — 몸통·팔다리는 리그의 뼈대라 항상 빌드
             # (예전 설정 파일에 꺼짐으로 남아 있어도)
-            if not comp.enabled and comp.comp_type == "extra":
+            if not comp.enabled and comp.comp_type in ("extra", "prop"):
                 continue
             groups.setdefault(comp.comp_type, []).append(comp)
         return groups
@@ -15148,6 +15221,13 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         root = self.root_edit.text().strip()
         if not root: self._log(tr("최상위 조인트를 입력하거나 선택해 주십시오.")); return
         try:
+            # 게임 에셋(Genshin · Star Rail · Honkai 3rd · ZZZ) — 정리 · 바인드 복귀 · 이름 정리를 ①에서 끝낸다.
+            # 게임 에셋이 아니면 아무것도 바꾸지 않는다. 정리하면 새 Root에서 계층 검사를 이어 간다.
+            from ..core.game_assets import scene as _game_scene
+            _game_root = _game_scene.prepare(root, self._log)
+            if _game_root:
+                root = _game_root
+                self.root_edit.setText(root)
             # Tripo 등 플랫폼 스켈레톤 이름(ActorCore·VRM·Unity) → RISO 이름. 루트 판정보다 먼저 해야
             # ①·②가 root·골반·팔다리를 바로 찾는다. 이름만 바꾸고 구조는 ③ Tripo 일반화가 정리한다.
             from ..core import platform_names as _pn
@@ -15272,6 +15352,8 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
         if info is None:
             self._platform_row.setVisible(False)
+            if hasattr(self, "_game_row"):
+                self._game_row.setVisible(False)
             self.btn_platform_normalize.setVisible(False)
             return
 
@@ -15314,6 +15396,30 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             tr("일반화가 끝나 소스를 바꿀 수 없습니다.") if info.done
             else tr("감지가 틀리면 여기서 소스를 바꿔 주십시오."))
         self._platform_row.setVisible(True)
+
+        # Game 행 — ①이 정리한 게임(표시)이면 그 값으로 고정, 아니면 고를 수 있다
+        if hasattr(self, "_game_combo"):
+            from ..core.game_assets import scene as _game_scene
+            _gm = None
+            try:
+                _gm = _game_scene.markers(hier.root) if hier is not None else None
+            except Exception:  # noqa: BLE001
+                _gm = None
+            _gkey = str((_gm or {}).get("game") or "").upper()
+            self._game_combo.blockSignals(True)
+            if _gkey:
+                self._game_combo.setCurrentIndex(max(0, self._game_combo.findData(_gkey)))
+            self._game_combo.blockSignals(False)
+            self._game_locked = bool(_gkey)
+            self._game_combo.setEnabled(not _gkey and not info.done)
+            self._game_combo.setToolTip(
+                tr("①이 이 게임의 규칙으로 정리했습니다.") if _gkey
+                else tr("어느 게임의 에셋인지 골라 주십시오. ③을 누르면 이 게임의 규칙으로 정리부터 합니다."))
+            for _w in (self._game_dot, self._game_name):
+                _w.setStyleSheet(f"color:{color};" + ("font-size:13px;" if _w is self._game_dot else ""))
+            self._game_combo.setStyleSheet(self._platform_combo.styleSheet())
+            self._game_state.setText(tr("이름으로 감지") if _gkey else tr("직접 선택"))
+            self._game_state.setStyleSheet(f"color:{color};font-size:11px;")
 
         self._on_platform_source_changed()
         self.btn_platform_normalize.setVisible(True)
@@ -15391,6 +15497,11 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
     def _on_platform_source_changed(self, *_args):
         """소스 콤보가 바뀌면 ③ 버튼 라벨을 그 플랫폼 이름으로 갱신."""
         label = self._platform_combo.currentText() or tr("플랫폼 리그")
+        _is_game = self._platform_combo.currentData() == "game"
+        if hasattr(self, "_game_row"):
+            self._game_row.setVisible(_is_game and not self._platform_row.isHidden())
+            if _is_game:
+                label = self._game_combo.currentText() or label
         text = tr("③ {p0} 스켈레톤 일반화", p0=label)
         if getattr(self, "_platform_optional", False):
             text += tr(" (선택)")
@@ -15425,6 +15536,26 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         if not profile_id:
             self._log(tr("플랫폼 리그 소스를 선택해 주십시오."), level="경고")
             return
+        if profile_id == "game":
+            from ..core.game_assets import scene as _game_scene
+            if not _game_scene.already_cleaned(scan_root):
+                _gkey = self._game_combo.currentData()
+                _new = _game_scene.prepare(scan_root, self._log, game=_gkey)
+                if not _new:
+                    self._log(tr("이 스켈레톤에서 {p0} 정리를 할 수 없습니다 — 게임 선택을 확인해 주십시오.",
+                                 p0=self._game_combo.currentText()), level="오류")
+                    return
+                self.root_edit.setText(_new)
+                self._on_check_hierarchy()
+                self._on_scan()
+                if getattr(self, "_game_retry", False):
+                    return
+                self._game_retry = True
+                try:
+                    self._on_platform_normalize()
+                finally:
+                    self._game_retry = False
+                return
         # 선택 사항(오리엔트 클리어)에서 Custom을 고른 경우 — 실행 함수의 조건 재검사(Custom = 회전값 있음)를
         # 통과시킨다. 확인 창은 두지 않는다(필수 단계와 같은 흐름).
         if getattr(self, "_platform_optional", False) and _info is None and profile_id == "custom":
@@ -15730,6 +15861,13 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                 _renamed_n = self._analyzer.rename_mixamo_rig(scan_root)
                 self._log(tr("Mixamo 리그 감지 — {p0}개 조인트 리네이밍", p0=_renamed_n))
 
+            # 게임 에셋(① 정리 때 Root에 남긴 표시) — 트위스트 가지째 · 얼굴 컨트롤 없음 · 메쉬 붙은 프랍.
+            # 분석기는 창과 함께 계속 쓰이므로 다른 리그로 바꿔도 남지 않게 매번 다시 정한다.
+            from ..core.game_assets import scene as _game_scene
+            _gm = _game_scene.markers(scan_root)
+            self._analyzer.twist_tree = bool(_gm and _gm["twist_tree"])
+            self._analyzer.no_ctrl_roots = tuple(_gm["no_ctrl_roots"]) if _gm else ()
+            self._analyzer.prop_names = set(_gm["prop_names"]) if _gm else set()
             self._detected = self._analyzer.analyze_from_root(scan_root, hier)
             self._refresh_list()
             self._log(tr("분석 완료 — {p0}개 컴포넌트 감지", p0=len(self._detected)))
@@ -15811,6 +15949,8 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             return "pelvis"
         if comp.comp_type == "extra":
             return "addbone"
+        if comp.comp_type == "prop":
+            return "prop"
         if comp.comp_type == "excluded":
             return comp.notes or "excluded"
         if comp.comp_type == "end_bone":
@@ -15836,6 +15976,8 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             return "Root"
         if comp.comp_type == "extra":
             return f"Addbone_{comp.name}"
+        if comp.comp_type == "prop":
+            return f"Prop_{comp.name}"
         if comp.comp_type == "excluded":
             return tr("제외됨")
         if comp.comp_type == "end_bone":
@@ -16846,6 +16988,13 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         # self._hierarchy_naming_choice가 None이면(분석을 한 번도
         # 안 하고 바로 빌드하는 등 예외 상황) ctrl_builder.py 쪽
         # 기본값("root_cog")으로 자연스럽게 폴백된다.
+        # root_cog/root_pelvis는 감지된 구조에 딸린 값이라 지금 리그 기준으로 맞춘다 — Plugin Setting 탭을
+        # 다시 열지 않으면 앞 캐릭터의 값이 남아 있다. Master-root(사용자가 고른 값)는 그대로.
+        _naming_hier = getattr(self, "_last_hierarchy_result", None)
+        if (self._hierarchy_naming_choice in ("root_cog", "root_pelvis")
+                and getattr(_naming_hier, "lineage_detected", False)):
+            self._hierarchy_naming_choice = (
+                "root_cog" if getattr(_naming_hier, "has_cog", False) else "root_pelvis")
         if getattr(self, "_hierarchy_naming_choice", None):
             builder._hierarchy_naming = self._hierarchy_naming_choice
 

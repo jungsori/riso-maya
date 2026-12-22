@@ -2466,4 +2466,59 @@ STRINGS = {
         'Engine export',
     '리그 기준':
         'Rig base',
+    # ── 게임 에셋(분석기) ──
+    '프랍 {p0}개 조인트':
+        'Prop, {p0} joints',
+    '컨트롤 미지원(얼굴 등) — 뼈는 그대로 둡니다':
+        'No controls (face etc.) — the bones are kept as they are',
+    '게임 에셋 감지: {p0} — ① 정리를 시작합니다':
+        'Game asset detected: {p0} — starting ① cleanup',
+    '게임 에셋 정리: 애니메이션 커브 {p0}개 삭제':
+        'Game asset cleanup: deleted {p0} animation curves',
+    '게임 에셋 정리: 조인트 {p0}개를 바인드 포즈로 되돌렸습니다(지금 포즈를 바인드로 굳히지 않음)':
+        'Game asset cleanup: returned {p0} joints to the bind pose (the current pose is not baked as the bind)',
+    '게임 에셋 정리: 트랜스폼 {p0}개를 같은 자리의 조인트로 바꿨습니다({p1})':
+        'Game asset cleanup: replaced {p0} transforms with joints in the same place ({p1})',
+    '게임 에셋 정리: 웨이트 없는 노드 {p0}개 · 감싸는 노드 {p1}개 삭제(얼굴 · 몸 · 프랍은 유지)':
+        'Game asset cleanup: deleted {p0} unweighted nodes and {p1} wrapper nodes (face, body and props kept)',
+    "게임 에셋 정리: 원점에 웨이트 없는 'root' 조인트를 만들었습니다":
+        "Game asset cleanup: created an unweighted 'root' joint at the origin",
+    '게임 에셋 정리: 지운 노드에 달려 있던 메쉬를 밖으로 옮겼습니다(스킨 메쉬는 월드, 붙은 메쉬는 남는 조상)':
+        'Game asset cleanup: moved meshes off the deleted nodes (skinned meshes to the world, attached meshes to the nearest remaining ancestor)',
+    "게임 에셋 이름 정리: 뼈와 이름이 겹쳐 메쉬 '{p0}'의 이름을 '{p1}'로 바꿨습니다":
+        "Game asset renaming: mesh '{p0}' was renamed to '{p1}' because a bone uses the same name",
+    "게임 에셋 이름 정리: '{p0}'이 이미 있어 '{p1}'은 그대로 둡니다":
+        "Game asset renaming: '{p0}' already exists, so '{p1}' keeps its name",
+    '게임 에셋 이름 정리: {p0}개 → RISO 이름(몸 · 손가락 · 트위스트 · 보조 뼈)':
+        'Game asset renaming: {p0} → RISO names (body, fingers, twist, helper bones)',
+    '게임 에셋 정리: Biped 뿌리 · 끝마디 {p0}개 삭제(_end · 자식 · 웨이트 없음)':
+        'Game asset cleanup: deleted {p0} Biped roots and end bones (_end, no children, no weights)',
+    '게임 에셋 ① 정리 완료 — {p0}개 조인트, Root: {p1}':
+        'Game asset ① cleanup done — {p0} joints, Root: {p1}',
+    "게임 에셋 정리: 맨 위 '{p0}'(스케일 {p1:g})을 지우고 root를 맨 위로 — 조인트 스케일 1(cm), 스킨 영향 {p2}개 bindPreMatrix 갱신, 메쉬 정점 어긋남 최대 {p3:.5f}":
+        "Game asset cleanup: removed the top node '{p0}' (scale {p1:g}) and put root on top — joint scale 1 (cm), bindPreMatrix updated for {p2} skin influences, max mesh vertex offset {p3:.5f}",
+    '메쉬가 {p0:.4f}만큼 어긋났습니다 — 이 캐릭터는 알려 주십시오.':
+        'The mesh moved by {p0:.4f} — please report this character.',
+    '게임 에셋 정리: ① 전체(바인드 복귀 뒤 ~ 끝) 메쉬 정점 어긋남 최대 {p0:.5f}':
+        'Game asset cleanup: max mesh vertex offset across all of ① (after the bind return to the end) {p0:.5f}',
+    '메쉬 {p0}개의 월드 위치 · 크기를 되돌리지 못했습니다: {p1}':
+        'Could not restore the world position and size of {p0} meshes: {p1}',
+    '건너뜀: 프랍 {p0} — 뼈를 찾지 못했습니다':
+        'Skipped: prop {p0} — its bones were not found',
+    '프랍 {p0}: 원래 부모를 찾지 못해 따라가기 연결을 건너뜁니다':
+        'Prop {p0}: original parent not found, skipping the follow connection',
+    '빌드: 프랍 {p0} ({p1}개 FK)':
+        'Build: prop {p0} ({p1} FK)',
+    'Prop  ({p0}개)':
+        'Prop  ({p0})',
+    '이 스켈레톤에서 {p0} 정리를 할 수 없습니다 — 게임 선택을 확인해 주십시오.':
+        'This skeleton cannot be cleaned up as {p0} — please check the game selection.',
+    '①이 이 게임의 규칙으로 정리했습니다.':
+        "① has already cleaned this up with this game's rules.",
+    '어느 게임의 에셋인지 골라 주십시오. ③을 누르면 이 게임의 규칙으로 정리부터 합니다.':
+        "Choose which game the asset is from. Pressing ③ first cleans it up with that game's rules.",
+    '이름으로 감지':
+        'Detected by name',
+    '직접 선택':
+        'Chosen manually',
 }

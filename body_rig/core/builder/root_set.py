@@ -278,6 +278,10 @@ class RootSetMixin:
         if self._hierarchy_naming == "master_root" and not is_pelvis:
             _tier = "tier1" if is_plain_root else "tier2"
             ctrl_base_name = self._resolve_tier_name(_tier)
+        elif is_plain_root and short.lower() == "root":
+            # 맨 위 뼈가 Root·ROOT여도 컨트롤은 항상 root_CTRL — Follow·Global Scale 등이 tier1 이름(root)으로
+            # 찾는데 Maya는 대소문자를 구분해서, 뼈 이름을 그대로 쓰면 연결이 조용히 빠졌다. 뼈 이름은 그대로 둔다.
+            ctrl_base_name = self._resolve_tier_name("tier1")
         else:
             ctrl_base_name = short
 
@@ -809,6 +813,10 @@ class RootSetMixin:
             if _has_standalone:
                 _add_bool_attr("addbone")
 
+        # Prop — 켜진 프랍 전부를 한 속성으로(애드본 뒤, Blender판과 같게)
+        if any(c.comp_type == "prop" and c.joints for c in _comps):
+            _add_bool_attr("Prop")
+
         self._log(tr("빌드: Master_Set_CTRL attr 설계"))
 
     def _build_master_set_ctrl_wiring(self, components: list) -> None:
@@ -914,6 +922,12 @@ class RootSetMixin:
                 else:
                     _solo = _members[0]
                     _connect_vis("addbone", f"addbone_{_solo.name}_CTRL_GRP")
+
+        # Prop — 'Prop' 하나가 프랍 그룹 전부를(1:N)
+        from .prop import prop_grp_name
+        for _c in _comps:
+            if _c.comp_type == "prop" and _c.joints:
+                _connect_vis("Prop", prop_grp_name(_c))
 
         # Master_Set_CTRL/Set_parent_CTRL 채널 잠금 — 제공된 MEL(21-3) 그대로. Master_Set_CTRL은 TRSV 전부,
         # Set_parent_CTRL은 T/R은 빼고 S/V만(T/R은 열어둬야 함). 커스텀 vis attr은 절대 안 건드림 —

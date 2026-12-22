@@ -169,6 +169,16 @@ _SIDE_RE_LT_RT = {
 }
 
 
+# 게임 에셋 보조 뼈의 위치 코드 — 단어 끝에 대문자로 붙은 L/R(앞에 F·B·U·D·M 하나까지)
+# "HairL_a_00" · "SkirtBL_00" · "BackStarDR_01" · 독립 토큰 "Hat_DL_01" · "belt_BR_00".
+# 대소문자를 구분해 소문자 단어 끝(girl_ · curl_)은 걸리지 않는다. 뒤는 '_' · 숫자 · 끝만.
+# 위 규칙이 모두 C일 때만 본다(맨 마지막). Blender판과 같은 규칙.
+_SIDE_RE_TAIL_CODE = {
+    "L": re.compile(r"(?<=[a-z])[FBUDM]?L(?=_|\d|$)|(?:^|_)[FBUDM]L(?=_|\d|$)"),
+    "R": re.compile(r"(?<=[a-z])[FBUDM]?R(?=_|\d|$)|(?:^|_)[FBUDM]R(?=_|\d|$)"),
+}
+
+
 # ════════════════════════════════════════════════
 #  신체 부위 이름 패턴 — 경계(boundary) 규칙 안내
 # ════════════════════════════════════════════════
@@ -239,6 +249,21 @@ _EYE_PAT     = re.compile(
 _TWIST_PAT   = re.compile(
     r"(?i)((?:^|_)twist($|[_.\d])|(?:^|_)roll[a-z]?($|[_.\d]))"
 )
+
+
+# 프랍(무기 · 소품을 붙이는 뼈) — 애드본 중 이 이름이면 prop으로 분류(Blender판과 같은 규칙).
+# 애드본은 몸에 붙은 부착물(머리카락 · 치마 …)을 상정한 것이고, 무기처럼 몸 밖 물건을 쥐는 자리는 따로 본다.
+# Genshin: WeaponL/R · PRIVATE_WeaponRoot… · CatalystL/R
+# Honkai: Star Rail: Weapon… · WuQi(武器) · Gun_ · Spear_ · Sword… · …Hilt · dagger… · Truncheon_
+# 다른 뜻과 겹칠 수 있는 이름(Blade · Bow …)과 캐릭터 전용 소품 이름은 넣지 않는다(애드본으로).
+# gun · spear · sword · hilt는 앞뒤가 소문자가 아닐 때만(Gunnar 같은 이름에 걸리지 않게)
+_PROP_PAT = re.compile(r"(?i:weapon|wuqi|catalyst|dagger|truncheon)"
+                       r"|(?i:(?:^|[_.\s])prop(?=$|[_.\s\d]))"
+                       r"|(?<![a-z])(?:[Gg]un|[Ss]pear|[Ss]word|[Hh]ilt)(?![a-z])")
+
+
+def is_prop_bone(name):
+    return bool(_PROP_PAT.search(name))
 
 
 _SHARE_BONE_PAT = re.compile(r"(?i)(share|corrective).?(bone|jnt|joint)")
@@ -850,6 +875,12 @@ class SkeletonAnalyzer:
                 _lineage["has_cog"]
                 and _lineage["spine_parent"] == root_joint
             )
+            # 다리와 척추가 둘 다 Pelvis 밑이어도, 그 Pelvis 바로 위에 COG 뼈가 따로 있으면(Root → COG →
+            # Pelvis, 예: Honkai Impact 3rd) COG 있는 구조다. 부모 비교만으로는 '없음'이 나온다.
+            if (not result.has_cog and result.cog_exists and result.pelvis_exists
+                    and _lineage["common_parent"] == result.pelvis
+                    and result.pelvis.rsplit("|", 1)[0] == result.cog):
+                result.has_cog = True
 
         # Mixamo 표준 리그면, Hips를 여기서(계층 검사 단계) 바로
         # "Pelvis"로 실제 리네이밍한다 — rename_mixamo_rig(컴포넌트
@@ -968,6 +999,14 @@ class SkeletonAnalyzer:
         def get_ch(j):
             return cmds.listRelatives(j, children=True, type="joint", fullPath=True) or []
 
+        # 게임 에셋(①에서 정리할 때 분석기에 넣어 줌) — Blender판의 읽기 창 설정과 같은 뜻
+        #   twist_tree: 팔다리 트위스트를 가지째 모은다 — 다른 플랫폼은 기존 그대로(한 줄 사슬)
+        #   no_ctrl_roots: 그 뼈 아래 전체는 컨트롤 없이 '제외됨'으로(얼굴 묶음 등)
+        #   prop_names: 메쉬가 직접 붙은 뼈도 프랍으로(이름에 무기 단어가 없어도)
+        twist_tree = bool(getattr(self, "twist_tree", False))
+        no_ctrl_roots = set(getattr(self, "no_ctrl_roots", ()) or ())
+        excluded_no_ctrl: List[str] = []
+
 
         _KNOWN_BODY_PATTERNS = (
             _THIGH_PAT, _CALF_PAT, _FOOT_PAT, _TOE_PAT,
@@ -1028,6 +1067,16 @@ class SkeletonAnalyzer:
             twists = []
             for j in ch:
                 short = j.split("|")[-1]
+                if _TWIST_PAT.search(short) and twist_tree:
+                    # 게임 에셋: 트위스트 이름이 가지째 이어진 뼈 전부를 트위스트로
+                    # (A01 밑에 A02와 다른 트위스트가 같이 붙어 갈라져도 놓치지 않게)
+                    queue = [j]
+                    while queue:
+                        cur = queue.pop(0)
+                        twists.append(cur)
+                        queue.extend(c for c in get_ch(cur)
+                                     if _TWIST_PAT.search(c.split("|")[-1]))
+                    continue
                 if _TWIST_PAT.search(short):
 
                     tw_chain = [j]
@@ -1085,6 +1134,16 @@ class SkeletonAnalyzer:
             short    = self._short_name(jnt)
             children = get_ch(jnt)
             side     = self._guess_side(short)
+
+            if no_ctrl_roots and short in no_ctrl_roots:
+                # 컨트롤 미지원 묶음(얼굴 등) — 아래 전체를 컴포넌트로 만들지 않고 '제외됨'에 기록(뼈는 그대로)
+                stack = [jnt]
+                while stack:
+                    x = stack.pop()
+                    visited.add(x)
+                    excluded_no_ctrl.append(x)
+                    stack.extend(reversed(get_ch(x)))
+                return
 
             if _UE_IK_HELPER_PAT.match(short):
                 # 언리얼 IK 리타겟팅 전용 본 — 다른 어떤 패턴 검사보다
@@ -1296,6 +1355,17 @@ class SkeletonAnalyzer:
                     and side in ("L","R"):
 
                 leg_chain = chain(jnt, 6)
+                # 발가락 다음에는 발가락 · 볼 · 끝마디만 — 그 밖의 뼈(발가락 아래 장식 보조 뼈 등)에서 자른다.
+                # 잘린 뼈는 아래 '체인 끝 자식 방문'으로 애드본이 된다(게임 에셋: 발가락 아래 웨이트 있는 장식 뼈).
+                _toe_i = next((i for i, j in enumerate(leg_chain)
+                               if i >= 2 and _TOE_PAT.search(j.split("|")[-1])), None)
+                if _toe_i is not None:
+                    for _k in range(_toe_i + 1, len(leg_chain)):
+                        _s = leg_chain[_k].split("|")[-1]
+                        if not (_TOE_PAT.search(_s) or _BALL_PAT.match(_s) or _END_PAT.search(_s)
+                                or _END_CAMEL_PAT.search(_s) or "end" in _s.lower()):
+                            leg_chain = leg_chain[:_k]
+                            break
                 for j in leg_chain: visited.add(j)
 
                 _leg_tw_all: List[str] = []
@@ -1498,6 +1568,52 @@ class SkeletonAnalyzer:
 
         visit(root_joint)
 
+        # 애드본 중 프랍(무기 · 소품 자리)은 prop으로 — 체인 첫 뼈 이름으로 판단.
+        # 무기 하나 = 프랍 하나: 프랍 이름 뼈 중 맨 위(부모가 프랍 이름이 아닌 뼈)의 아래 전체를 한 컴포넌트로 묶는다
+        # (갈라진 가지가 각각 애드본 · 프랍으로 흩어지지 않게). 메쉬가 직접 붙은 뼈(prop_names)도 프랍.
+        _extra_props = set(getattr(self, "prop_names", ()) or ())
+
+        def _is_prop_j(j):
+            short = j.split("|")[-1]
+            return short in _extra_props or is_prop_bone(short)
+
+        def _par(j):
+            p = cmds.listRelatives(j, parent=True, fullPath=True) or []
+            return p[0] if (p and cmds.nodeType(p[0]) == "joint") else None
+
+        in_extra = {j for c in results if c.comp_type in ("extra", "prop") for j in c.joints}
+        prop_tops = [j for j in in_extra if _is_prop_j(j) and not (_par(j) and _is_prop_j(_par(j)))]
+        merged = {}
+        for top in sorted(prop_tops):
+            sub, queue = [], [top]
+            while queue:                                    # 넓이 우선 — 부모가 먼저
+                x = queue.pop(0)
+                if x in in_extra:
+                    sub.append(x)
+                queue.extend(get_ch(x))
+            merged[top] = sub
+        taken = {j for sub in merged.values() for j in sub}
+        if taken:
+            keep = []
+            for c in results:
+                if c.comp_type in ("extra", "prop") and taken.intersection(c.joints):
+                    rest = [j for j in c.joints if j not in taken]
+                    if not rest:
+                        continue
+                    c.joints = rest                          # 프랍 밖 뼈가 섞인 체인은 그 부분만 남김
+                keep.append(c)
+            results[:] = keep
+            for top, sub in merged.items():
+                short = self._short_name(top)
+                results.append(DetectedComponent(
+                    "prop", self._guess_side(short), short, sub, 1.0,
+                    tr("프랍 {p0}개 조인트", p0=len(sub))))
+        if excluded_no_ctrl:
+            results.append(DetectedComponent(
+                "excluded", "C", "No_Ctrl", excluded_no_ctrl, 1.0,
+                tr("컨트롤 미지원(얼굴 등) — 뼈는 그대로 둡니다"),
+            ))
+
         # 배제됐던 언리얼 IK 리타겟팅 본들을 comp_type="excluded"인
         # 특수 컴포넌트 하나로 묶어서 맨 끝에 추가한다 — CTRL Build
         # 탭은 알려진 comp_type(root/spine/head/limb/finger/toe/
@@ -1596,7 +1712,7 @@ class SkeletonAnalyzer:
         order = {"root":0,"spine":1,"limb":2,"hand":3,
                  "finger":4,"foot":3,"toe":5,"twist":2.5,"corrective":2.6,
                  "bend":2.7,
-                 "head":6,"extra":7,"excluded":8}
+                 "head":6,"prop":6.9,"extra":7,"excluded":8}
         results.sort(key=lambda c: (
             # excluded/end_bone은 extra보다도 더 뒤, 리스트 진짜
             # 맨 끝에 오도록 별도 그룹(2)을 준다 — "리깅 대상이
@@ -1604,7 +1720,7 @@ class SkeletonAnalyzer:
             # order 딕셔너리에 없어 기본값(9)이 적용되므로, 같은
             # 그룹(2) 안에서 excluded(order=8)보다도 더 뒤에 놓인다.
             (2 if c.comp_type in ("excluded", "end_bone")
-             else 1 if c.comp_type == "extra" else 0),
+             else 1 if c.comp_type in ("extra", "prop") else 0),
             _side_order.get(c.side, 9),
             order.get(c.comp_type, 9),
             _root_sub(c),
@@ -1639,6 +1755,9 @@ class SkeletonAnalyzer:
             if pat.search(name): return side
 
         for side, pat in _SIDE_RE_LT_RT.items():
+            if pat.search(name): return side
+
+        for side, pat in _SIDE_RE_TAIL_CODE.items():
             if pat.search(name): return side
         return "C"
 
