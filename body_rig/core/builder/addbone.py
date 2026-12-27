@@ -128,7 +128,7 @@ class AddboneMixin:
                 if gk in set_off or not cmds.objExists(f"{gk}_Set_CTRL"):
                     continue
                 _ctrl = f"{gk}_Set_CTRL"
-            elif cmds.objExists("Addbone_Set_CTRL"):
+            elif ADDBONE_SOLO_SET not in set_off and cmds.objExists("Addbone_Set_CTRL"):
                 _ctrl = "Addbone_Set_CTRL"
             else:
                 continue
@@ -303,12 +303,13 @@ class AddboneMixin:
         _slot_nodes = {}      # 슬롯 키 → (CTRL, 맨 위 오프셋) — 가장자리 기준 배치용
         _slot_order = []
         if _extra_comps:
-            # 슬롯 순서 — Addbone_Set_CTRL(단독 멤버 있을 때만) 먼저,
+            # 슬롯 순서 — Addbone_Set_CTRL(단독 멤버가 있고 Set_CTRL 생성이 켜졌을 때만) 먼저,
             # 그다음 이름 그룹들을 등장 순서 그대로.
             _slot_order = []
-            if any(not self._addbone_is_group(gk, len(cs)) for gk, cs in _by_group.items()):
-                _slot_order.append("addbone_set")
             _set_off = getattr(self, "_addbone_group_set_disabled", set())
+            if ADDBONE_SOLO_SET not in _set_off and any(
+                    not self._addbone_is_group(gk, len(cs)) for gk, cs in _by_group.items()):
+                _slot_order.append("addbone_set")
             _slot_order.extend(
                 f"addbone_group_{gk}" for gk, cs in _by_group.items()
                 if self._addbone_is_group(gk, len(cs)) and gk not in _set_off
@@ -409,6 +410,12 @@ class AddboneMixin:
             #    교체하면 된다.
             _standalone_comps = [c for gk, cs in _by_group.items()
                                  for c in cs if not self._addbone_is_group(gk, len(cs))]
+            if _standalone_comps and ADDBONE_SOLO_SET in _set_off:
+                # Set_CTRL 생성 꺼짐 — 이름 그룹과 같은 규칙(FK만, 멤버 IK도 끈다)
+                for _c in _standalone_comps:
+                    getattr(self, "_addbone_ik_enabled", {})[f"extra_{_c.name}_{_c.side}"] = False
+                self._log(tr("빌드: Addbone 그룹 {p0} — Set_CTRL 생성 꺼짐(FK만, IK 미지원)", p0=ADDBONE_SOLO_SET))
+                _standalone_comps = []
             try:
                 if _standalone_comps and not cmds.objExists("Addbone_Set_CTRL"):
                     _as_shape_key = "addbone_set"

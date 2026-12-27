@@ -72,6 +72,9 @@ def addbone_has_effect(joints) -> bool:
     return False
 
 
+ADDBONE_SOLO_SET = "Addbone_Set"    # 단독 체인 묶음의 'Set_CTRL 생성' 상태 키(UI와 빌더 공용)
+
+
 def addbone_sub_key(name: str) -> str:
     """애드본 체인 이름 → 세부 키(번호 · 좌우 · 한 글자 순번을 뗀 것).
     hair_twintails_bangs_01_l → hair_twintails_bangs, hair_back_01_mid → hair_back,

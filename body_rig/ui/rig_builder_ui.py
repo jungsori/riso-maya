@@ -17,7 +17,7 @@ from ..core.skeleton_analyzer import (
     _FOOT_PAT, _HAND_PAT, _EYE_PAT,
 )
 from ..core.ctrl_builder import (CtrlBuilder, addbone_group_key, addbone_merge_candidates,
-                                 joint_has_skin_weights, addbone_sub_key,
+                                 joint_has_skin_weights, addbone_sub_key, ADDBONE_SOLO_SET,
                                  addbone_spatial_class, addbone_effective_joints, addbone_has_effect,
                                  clear_skin_weight_cache)
 from ..core import rig_normalizers as _rign
@@ -2893,6 +2893,17 @@ class MirrorableOptionRow(QtWidgets.QWidget):
         self._mirror_label.setVisible(enabled)
 
 
+# 꺼진(disabled) 셰이프·색 칸 — 눌리지 않는 것이 보이게 흐린 색으로
+_DISABLED_TEXT = "#444"
+
+
+def _dim_color(hex_color: str, keep: float = 0.28, bg: int = 0x26) -> str:
+    """색 버튼의 흐린 색 — 바탕색에 원래 색을 keep만큼만 섞는다."""
+    c = hex_color.lstrip("#")
+    return "#" + "".join(
+        "%02x" % int(bg + (int(c[i:i + 2], 16) - bg) * keep) for i in (0, 2, 4))
+
+
 class ShapeSelector(QtWidgets.QWidget):
     """사전 등록 / 사용자 지정 전환 가능한 셰이프 선택기.
     컴포넌트별로 다른 사전 등록 셰이프 목록을 가질 수 있다.
@@ -2929,6 +2940,7 @@ class ShapeSelector(QtWidgets.QWidget):
                 QPushButton{background:#1e1e1e;border:1px solid #3a3a3a;
                             color:#666;font-size:11px;border-radius:0;padding:3px 12px;}
                 QPushButton:checked{background:#333;color:#ccc;border-color:#555;}
+                QPushButton:disabled{background:#222;color:#444;border-color:#2e2e2e;}
             """)
         self.btn_preset.setStyleSheet(self.btn_preset.styleSheet().replace(
             "border-radius:0", "border-radius:3px 0 0 3px"))
@@ -2961,7 +2973,8 @@ class ShapeSelector(QtWidgets.QWidget):
                 _rh.setContentsMargins(0, 0, 0, 0)
                 _rh.setSpacing(6)
                 _rl = QtWidgets.QLabel(tr(_title))
-                _rl.setStyleSheet("color:#777;font-size:10px;background:transparent;")
+                _rl.setStyleSheet("QLabel{color:#777;font-size:10px;background:transparent;}"
+                                  "QLabel:disabled{color:#444;}")
                 _rl.setFixedWidth(28)
                 _rl.setFixedHeight(26)
                 _rl.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter)
@@ -3002,6 +3015,8 @@ class ShapeSelector(QtWidgets.QWidget):
                             padding:0 10px;}
                 QPushButton:hover{border-color:#555;}
                 QPushButton:checked{border-color:#3a8a5a;color:#66cc88;background:#1a2a1a;}
+                QPushButton:disabled{border-color:#2b2b2b;color:#444;background:#222;}
+                QPushButton:checked:disabled{border-color:#2c4636;color:#3d5a48;background:#1f2621;}
             """)
             btn.clicked.connect(partial(self._on_preset_click, shape))
             if shape == default:
@@ -3253,6 +3268,8 @@ class ColorSelector(QtWidgets.QWidget):
             f"QPushButton{{background:{hex_color};border:{border};"
             f"border-radius:4px;}}"
             f"QPushButton:hover{{border:1px solid #aaa;}}"
+            f"QPushButton:disabled{{background:{_dim_color(hex_color)};"
+            f"border:1px solid {'#666' if selected else '#2e2e2e'};}}"
         )
 
     def set_on_change(self, callback):
@@ -5746,6 +5763,34 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         else:
             self._addbone_independent.discard(gk)
         self._rerender_ctrl_sections_keep_shapes(tr("독립 그룹을 반영하는 중..."))
+
+    def _build_addbone_set_row(self, parent_group, gk: str) -> None:
+        """카드 맨 위 "Set_CTRL 생성" 줄 — 이름 그룹과 Addbone_Set(단독 체인 묶음)이 같이 쓴다."""
+        if not hasattr(self, "_addbone_group_set_state"):
+            self._addbone_group_set_state = {}
+        cb = QtWidgets.QCheckBox()
+        cb.setChecked(self._addbone_group_set_state.get(gk, True))
+        cb.setToolTip(tr("끄면 이 그룹은 Set_CTRL을 만들지 않습니다. "
+                         "IK는 지원되지 않으며 FK로만 빌드됩니다"))
+        row = QtWidgets.QWidget()
+        h = QtWidgets.QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(8)
+        lbl = QtWidgets.QLabel(tr("Set_CTRL 생성"))
+        lbl.setStyleSheet("color:#999;font-size:11px;")
+        _lbl_w(lbl, 120)
+        h.addWidget(lbl)
+        h.addWidget(cb)
+        h.addStretch()
+        parent_group.add_child(row)
+        self._addbone_group_set_checkboxes[gk] = cb
+        cb.toggled.connect(partial(self._on_addbone_group_set_toggled, gk))
+
+    def _set_label(self, text: str) -> QtWidgets.QLabel:
+        """Set_CTRL 셰이프·색깔 제목 — _label과 같은 모양, 꺼졌을 때(disabled)만 흐리게."""
+        lbl = self._label(text)
+        lbl.setStyleSheet("QLabel{%s}QLabel:disabled{color:%s;}" % (lbl.styleSheet(), _DISABLED_TEXT))
+        return lbl
 
     def _on_addbone_group_set_toggled(self, gk: str, on: bool) -> None:
         """그룹 "Set_CTRL 생성" 토글 — 상태 저장 후 회색 처리 반영."""
@@ -14282,26 +14327,8 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                             _gn.setStyleSheet("color:#e0a040;font-size:11px;")
                             _sub_group.add_child(_gn)
                     else:
-                        # "Set_CTRL 생성" — 그룹 카드 맨 위. 끄면 셰이프·색·IK가 회색
-                        if not hasattr(self, "_addbone_group_set_state"):
-                            self._addbone_group_set_state = {}
-                        _set_cb = QtWidgets.QCheckBox()
-                        _set_cb.setChecked(self._addbone_group_set_state.get(_gk, True))
-                        _set_cb.setToolTip(tr("끄면 이 그룹은 Set_CTRL을 만들지 않습니다. "
-                                           "IK는 지원되지 않으며 FK로만 빌드됩니다"))
-                        _set_row = QtWidgets.QWidget()
-                        _set_h = QtWidgets.QHBoxLayout(_set_row)
-                        _set_h.setContentsMargins(0, 0, 0, 0)
-                        _set_h.setSpacing(8)
-                        _set_lbl = QtWidgets.QLabel(tr("Set_CTRL 생성"))
-                        _set_lbl.setStyleSheet("color:#999;font-size:11px;")
-                        _lbl_w(_set_lbl, 120)
-                        _set_h.addWidget(_set_lbl)
-                        _set_h.addWidget(_set_cb)
-                        _set_h.addStretch()
-                        _sub_group.add_child(_set_row)
-                        self._addbone_group_set_checkboxes[_gk] = _set_cb
-                        _set_cb.toggled.connect(partial(self._on_addbone_group_set_toggled, _gk))
+                        # "Set_CTRL 생성" — 그룹 카드 맨 위. 끄면 셰이프·색이 흐려지고 IK가 잠긴다
+                        self._build_addbone_set_row(_sub_group, _gk)
 
                         # 속성 세분화 + 세부 키 줄(IK 생성·솔버) — 그룹 IK 일괄 적용을 대신한다
                         _sk_widgets = self._build_addbone_subkey_rows(
@@ -14320,15 +14347,17 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                                 + [j.split("|")[-1] for c in _comps for j in c.joints]) or "circle",
                             shapes=_get_preset_shapes("addbone_set"),
                             rows=_ADDBONE_SET_ROWS)
-                        _sub_group.add_child(self._label(tr("{p0}_Set_CTRL 셰이프", p0=_gk)))
+                        _group_sl = self._set_label(tr("{p0}_Set_CTRL 셰이프", p0=_gk))
+                        _sub_group.add_child(_group_sl)
                         _sub_group.add_child(_group_ss)
                         _group_cs = ColorSelector(default="#ffff00")
-                        _sub_group.add_child(self._label(tr("{p0}_Set_CTRL 색깔", p0=_gk)))
+                        _group_cl = self._set_label(tr("{p0}_Set_CTRL 색깔", p0=_gk))
+                        _sub_group.add_child(_group_cl)
                         _sub_group.add_child(_group_cs)
                         self._shape_selectors[_group_key] = _group_ss
                         self._color_selectors[_group_key] = _group_cs
                         self._addbone_group_set_widgets[_gk] = [
-                            _group_ss, _group_cs] + _sk_widgets
+                            _group_ss, _group_cs, _group_sl, _group_cl] + _sk_widgets
                         # 멤버 IK 토글이 만들어진 뒤 초기 상태 반영
                         QtCore.QTimer.singleShot(
                             0, partial(self._apply_addbone_group_set_state, _gk))
@@ -14382,20 +14411,30 @@ class RigBuilderWindow(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                 # 등)과 동일한 오버라이드 원칙을 그룹으로 안 묶이는
                 # 단독 Addbone들에도 적용 — 고정 키 "Addbone_Set"으로
                 # 오버라이드 상태를 관리한다.
-                self._build_addbone_subkey_rows(
+                # "Set_CTRL 생성" — 이름 그룹과 같은 줄. 제목 줄 체크(체인 생성)와 따로,
+                # 끄면 공용 Addbone_Set_CTRL만 빠지고 단독 체인은 FK로 그대로 만든다.
+                self._build_addbone_set_row(_addbone_set_group, ADDBONE_SOLO_SET)
+                _as_sk_widgets = self._build_addbone_subkey_rows(
                     _addbone_set_group, "Addbone_Set", _standalone_comps,
                     groups["extra"], single=True)
 
                 _as_ss = ShapeSelector(
                     tr("셰이프"), "circle", shapes=_get_preset_shapes("addbone_set"),
                         rows=_ADDBONE_SET_ROWS)
-                _addbone_set_group.add_child(self._label(tr("Addbone_Set_CTRL 셰이프")))
+                _as_sl = self._set_label(tr("Addbone_Set_CTRL 셰이프"))
+                _addbone_set_group.add_child(_as_sl)
                 _addbone_set_group.add_child(_as_ss)
                 _as_cs = ColorSelector(default="#ffff00")
-                _addbone_set_group.add_child(self._label(tr("Addbone_Set_CTRL 색깔")))
+                _as_cl = self._set_label(tr("Addbone_Set_CTRL 색깔"))
+                _addbone_set_group.add_child(_as_cl)
                 _addbone_set_group.add_child(_as_cs)
                 self._shape_selectors["addbone_set"] = _as_ss
                 self._color_selectors["addbone_set"] = _as_cs
+                self._addbone_group_set_widgets[ADDBONE_SOLO_SET] = [
+                    _as_ss, _as_cs, _as_sl, _as_cl] + _as_sk_widgets
+                # 멤버 IK 토글이 만들어진 뒤 초기 상태 반영
+                QtCore.QTimer.singleShot(
+                    0, partial(self._apply_addbone_group_set_state, ADDBONE_SOLO_SET))
                 _addbone_set_group.add_child(self._sep())
 
                 for comp in _standalone_comps:
